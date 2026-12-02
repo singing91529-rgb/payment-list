@@ -1,0 +1,4 @@
+project_id = "jqcjtsphjcfbavnhhzqs"
+
+[functions.subscription-notifications]
+verify_jwt = false

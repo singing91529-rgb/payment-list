@@ -338,6 +338,36 @@
         <div id="subscription-upcoming-list" class="subscription-upcoming-list"><p class="muted">載入中…</p></div>
       </section>
 
+
+      <section id="subscription-notification-settings" class="subscription-notification-section tool-card">
+        <div class="subscription-notification-heading">
+          <div><p class="admin-kicker">PAYMENT REMINDERS</p><h3>扣款通知設定</h3><p class="muted">由 Supabase 排程定時檢查；網站關閉時仍可寄送 Email／瀏覽器推播。</p></div>
+        </div>
+        <div class="subscription-notification-grid">
+          <div class="subscription-notification-option">
+            <label class="subscription-notification-check"><input id="subscription-notify-email-enabled" type="checkbox" checked> <strong>Email 扣款提醒</strong></label>
+            <label>通知信箱<input id="subscription-notify-email" type="email" maxlength="254" autocomplete="email" placeholder="輸入收件 Email"></label>
+            <button id="subscription-notify-test-email" class="btn btn-secondary" type="button">寄送測試 Email</button>
+          </div>
+          <div class="subscription-notification-option">
+            <label class="subscription-notification-check"><input id="subscription-notify-push-enabled" type="checkbox"> <strong>瀏覽器推播提醒</strong></label>
+            <p class="muted">每台電腦／瀏覽器都要各自啟用並允許通知。</p>
+            <div class="subscription-notification-actions"><button id="subscription-notify-push-enable" class="btn" type="button">啟用此裝置推播</button><button id="subscription-notify-push-disable" class="btn btn-secondary" type="button">停用此裝置</button></div>
+            <button id="subscription-notify-test-push" class="btn btn-secondary" type="button">測試推播</button>
+          </div>
+        </div>
+        <div class="subscription-notify-days">
+          <strong>提醒時間</strong>
+          <label><input type="checkbox" data-subscription-notify-day value="7" checked> 扣款前 7 天</label>
+          <label><input type="checkbox" data-subscription-notify-day value="3" checked> 扣款前 3 天</label>
+          <label><input type="checkbox" data-subscription-notify-day value="1" checked> 扣款前 1 天</label>
+          <label><input type="checkbox" data-subscription-notify-day value="0"> 扣款當天</label>
+        </div>
+        <div class="subscription-notification-footer"><button id="subscription-notify-save" class="btn" type="button">儲存通知設定</button><p id="subscription-notification-status" class="subscription-notification-status" role="status">登入管理者後載入通知設定。</p></div>
+        <div class="subscription-notification-log-wrap"><strong>最近通知紀錄</strong><div id="subscription-notification-log" class="subscription-notification-log"><p class="muted">尚無通知紀錄。</p></div></div>
+        <p class="subscription-notification-disclaimer">提醒依「下次扣款日期」發送，不會自動推進週期日期；完成扣款或續訂後，請在訂閱資料中更新下次扣款日。推播需瀏覽器／作業系統支援及授權。</p>
+      </section>
+
       <section class="subscription-list-section">
         <div class="subscription-toolbar">
           <div><h3>訂閱清單</h3><p class="muted">可編輯、暫停、恢復或取消訂閱。</p></div>

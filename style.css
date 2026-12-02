@@ -1533,3 +1533,28 @@ main{padding-bottom:20px}
   .admin-auth-actions .btn { width:100%; }
 }
 
+
+
+
+/* PAYMENT_HUB_SUBSCRIPTION_REMINDERS_V1 */
+.subscription-notification-section{margin:22px 0;padding:clamp(18px,3vw,26px);border:1px solid var(--border,rgba(255,255,255,.1));border-radius:18px;background:var(--panel,rgba(255,255,255,.035))}
+.subscription-notification-heading h3{margin:3px 0 5px;color:var(--text)}
+.subscription-notification-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.subscription-notification-option{display:grid;align-content:start;gap:12px;padding:16px;border:1px solid rgba(128,145,178,.18);border-radius:14px;background:rgba(128,145,178,.045)}
+.subscription-notification-option label:not(.subscription-notification-check){display:grid;gap:7px;color:var(--text);font-size:13px;font-weight:650}
+.subscription-notification-option input[type=email]{width:100%;min-width:0;padding:10px 12px;border:1px solid rgba(128,145,178,.28);border-radius:10px;background:rgba(0,0,0,.12);color:var(--text);font:inherit}
+.subscription-notification-check{display:flex;align-items:center;gap:9px;color:var(--text)}
+.subscription-notification-check input,.subscription-notify-days input{accent-color:var(--accent,#7c8df5)}
+.subscription-notification-actions{display:flex;flex-wrap:wrap;gap:8px}
+.subscription-notify-days{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:18px 0;padding:14px;border-radius:12px;background:rgba(128,145,178,.055);color:var(--text);font-size:13px}
+.subscription-notify-days label{display:flex;align-items:center;gap:6px}
+.subscription-notification-footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.subscription-notification-status{margin:0;color:var(--muted);font-size:13px}
+.subscription-notification-status.is-error{color:#ef7b7b}
+.subscription-notification-log-wrap{margin-top:18px;padding-top:15px;border-top:1px solid rgba(128,145,178,.18);color:var(--text)}
+.subscription-notification-log{display:grid;gap:7px;margin-top:9px}
+.subscription-notification-log-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 11px;border-radius:9px;background:rgba(128,145,178,.055);font-size:12px;color:var(--muted)}
+.subscription-notification-log-row small{flex-basis:100%;color:#e58b58;overflow-wrap:anywhere}
+.subscription-notification-log-row .log-sent{color:#39bd91}.subscription-notification-log-row .log-failed{color:#ef7b7b}.subscription-notification-log-row .log-skipped{color:#d4a34b}
+.subscription-notification-disclaimer{margin:14px 0 0;color:var(--muted);font-size:11px;line-height:1.7}
+@media(max-width:680px){.subscription-notification-grid{grid-template-columns:1fr}.subscription-notification-footer{align-items:flex-start;flex-direction:column}.subscription-notify-days{align-items:flex-start;flex-direction:column;gap:9px}}

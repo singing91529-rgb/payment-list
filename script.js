@@ -2662,3 +2662,175 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
   });
 })();
 
+
+
+
+/* PAYMENT_HUB_SUBSCRIPTION_REMINDERS_V1 */
+(() => {
+  "use strict";
+  const PUBLIC_VAPID_KEY = "BGe_zK2QCd2poRpm9X9JP6uu3pcDAryCNaiBtbZ9fWfxPZ8-ICs0Z4B7er-bb3ijz0kuWIdUhP5dClHjZBNPoTE";
+  const FUNCTION_PATH = "/functions/v1/subscription-notifications";
+  const TABLE = "subscription_notification_preferences";
+  const $r = (id) => document.getElementById(id);
+  const statusEl = () => $r("subscription-notification-status");
+  let pref = null;
+  let saving = false;
+
+  function setStatus(message, isError = false) {
+    const target = statusEl();
+    if (!target) return;
+    target.textContent = message;
+    target.classList.toggle("is-error", isError);
+  }
+  function urlBase64ToUint8Array(value) {
+    const padding = "=".repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+  }
+  function arrayBufferToBase64Url(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    bytes.forEach((byte) => binary += String.fromCharCode(byte));
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+  function selectedDays() {
+    return Array.from(document.querySelectorAll("[data-subscription-notify-day]:checked"))
+      .map((el) => Number(el.value)).filter((value) => [0, 1, 3, 7].includes(value)).sort((a, b) => b - a);
+  }
+  function paintPreferences(value) {
+    pref = value;
+    $r("subscription-notify-email-enabled").checked = !!value.email_enabled;
+    $r("subscription-notify-push-enabled").checked = !!value.push_enabled;
+    $r("subscription-notify-email").value = value.notification_email || supabaseSession?.user?.email || "";
+    document.querySelectorAll("[data-subscription-notify-day]").forEach((el) => { el.checked = (value.notify_days || [7,3,1]).includes(Number(el.value)); });
+  }
+  async function loadPreferences() {
+    if (!adminMode || !supabaseSession?.user?.id) return;
+    try {
+      setStatus("正在讀取通知設定…");
+      const owner = encodeURIComponent(supabaseSession.user.id);
+      const rows = await sbRequest(`/rest/v1/${TABLE}?select=*&owner_id=eq.${owner}&limit=1`, {}, true);
+      if (rows?.length) paintPreferences(rows[0]);
+      else {
+        const initial = { owner_id: supabaseSession.user.id, email_enabled: true, push_enabled: false, notification_email: supabaseSession.user.email || "", notify_days: [7,3,1] };
+        await sbRequest(`/rest/v1/${TABLE}`, { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(initial) }, true);
+        paintPreferences(initial);
+      }
+      await loadNotificationLogs();
+      const browserPush = ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+      $r("subscription-notify-push-enable").disabled = !browserPush;
+      if (!browserPush) setStatus("Email 通知可用；此瀏覽器不支援 Web Push。", false);
+      else setStatus("通知設定已載入。請儲存設定後，可分別寄送測試 Email／推播。");
+    } catch (error) { setStatus(error.message || "無法讀取通知設定。", true); }
+  }
+  async function savePreferences(silent = false) {
+    if (saving) return;
+    if (!adminMode || !supabaseSession?.user?.id) throw new Error("請先登入管理模式。");
+    const email = $r("subscription-notify-email").value.trim();
+    const days = selectedDays();
+    if ($r("subscription-notify-email-enabled").checked && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("請輸入有效的通知 Email。");
+    if (!days.length) throw new Error("至少選擇一個提醒時間。");
+    saving = true;
+    const btn = $r("subscription-notify-save");
+    if (btn) { btn.disabled = true; btn.textContent = "儲存中…"; }
+    try {
+      const payload = {
+        owner_id: supabaseSession.user.id,
+        email_enabled: $r("subscription-notify-email-enabled").checked,
+        push_enabled: $r("subscription-notify-push-enabled").checked,
+        notification_email: email || null,
+        notify_days: days,
+        updated_at: new Date().toISOString()
+      };
+      await sbRequest(`/rest/v1/${TABLE}?owner_id=eq.${encodeURIComponent(supabaseSession.user.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(payload) }, true);
+      pref = payload;
+      if (!silent) setStatus("通知設定已儲存。", false);
+      await loadNotificationLogs();
+    } finally {
+      saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = "儲存通知設定"; }
+    }
+  }
+  async function postFunction(payload) {
+    return await sbRequest(FUNCTION_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
+  }
+  async function enablePush() {
+    try {
+      if (!adminMode || !supabaseSession?.user?.id) throw new Error("請先登入管理模式。");
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("目前瀏覽器不支援 Web Push。");
+      setStatus("正在向瀏覽器申請通知權限…");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error("尚未允許通知。請在瀏覽器網站設定中允許通知後重試。");
+      const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      await navigator.serviceWorker.ready;
+      let sub = await registration.pushManager.getSubscription();
+      if (!sub) sub = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY) });
+      const payload = {
+        owner_id: supabaseSession.user.id, endpoint: sub.endpoint,
+        p256dh: arrayBufferToBase64Url(sub.getKey("p256dh")), auth: arrayBufferToBase64Url(sub.getKey("auth")),
+        last_seen_at: new Date().toISOString()
+      };
+      await sbRequest("/rest/v1/subscription_push_subscriptions?on_conflict=owner_id,endpoint", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(payload) }, true);
+      $r("subscription-notify-push-enabled").checked = true;
+      await savePreferences(true);
+      setStatus("此瀏覽器已啟用推播並完成裝置登記。也可按「測試推播」確認。", false);
+    } catch (error) { setStatus(error.message || "啟用推播失敗。", true); }
+  }
+  async function disablePush() {
+    try {
+      if (!adminMode || !supabaseSession?.user?.id) throw new Error("請先登入管理模式。");
+      const registration = await navigator.serviceWorker.getRegistration("./");
+      const sub = registration ? await registration.pushManager.getSubscription() : null;
+      if (sub) {
+        await sbRequest(`/rest/v1/subscription_push_subscriptions?owner_id=eq.${encodeURIComponent(supabaseSession.user.id)}&endpoint=eq.${encodeURIComponent(sub.endpoint)}`, { method: "DELETE" }, true);
+        await sub.unsubscribe();
+      }
+      $r("subscription-notify-push-enabled").checked = false;
+      await savePreferences(true);
+      setStatus("此瀏覽器已停止推播通知。其他裝置的設定不受影響。", false);
+    } catch (error) { setStatus(error.message || "停止推播失敗。", true); }
+  }
+  async function testEmail() {
+    try { await savePreferences(true); setStatus("正在寄送測試 Email…"); const result = await postFunction({ action: "test_email" }); setStatus(`測試 Email 已寄出：${result.sent_to}。請檢查收件匣及垃圾郵件。`); }
+    catch (error) { setStatus(error.message || "測試 Email 寄送失敗。", true); }
+  }
+  async function testPush() {
+    try { await savePreferences(true); setStatus("正在發送測試推播…"); const result = await postFunction({ action: "test_push" }); setStatus(`測試推播已送出：成功 ${result.sent || 0} 台裝置，失敗 ${result.failed || 0} 台。請留意作業系統通知。`); }
+    catch (error) { setStatus(error.message || "測試推播失敗。", true); }
+  }
+  async function loadNotificationLogs() {
+    if (!supabaseSession?.user?.id || !$r("subscription-notification-log")) return;
+    try {
+      const rows = await sbRequest(`/rest/v1/subscription_notification_logs?select=created_at,charge_on,days_before,channel,status,error_message&owner_id=eq.${encodeURIComponent(supabaseSession.user.id)}&order=created_at.desc&limit=8`, {}, true);
+      const target = $r("subscription-notification-log");
+      target.replaceChildren();
+      if (!rows?.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "尚無通知紀錄；排程啟用後會顯示寄送結果。"; target.append(p); return; }
+      for (const row of rows) {
+        const line = document.createElement("div"); line.className = "subscription-notification-log-row";
+        const label = document.createElement("span"); label.textContent = `${row.charge_on}｜扣款前 ${row.days_before} 天｜${row.channel === "email" ? "Email" : "推播"}`;
+        const state = document.createElement("strong"); state.textContent = ({sent:"已送出",failed:"失敗",skipped:"略過",pending:"處理中"})[row.status] || row.status;
+        state.className = "log-" + row.status;
+        line.append(label,state);
+        if (row.error_message) { const note = document.createElement("small"); note.textContent = row.error_message; line.append(note); }
+        target.append(line);
+      }
+    } catch (error) { console.warn("Could not load subscription notification log", error); }
+  }
+  function bind() {
+    if (!$r("subscription-notification-settings") || !$r("subscription-notify-save")) return;
+    $r("subscription-notify-save").addEventListener("click", async () => { try { await savePreferences(); } catch (error) { setStatus(error.message || "儲存設定失敗。", true); } });
+    $r("subscription-notify-push-enable").addEventListener("click", enablePush);
+    $r("subscription-notify-push-disable").addEventListener("click", disablePush);
+    $r("subscription-notify-test-email").addEventListener("click", testEmail);
+    $r("subscription-notify-test-push").addEventListener("click", testPush);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true }); else bind();
+
+  const previousOpenToolForNotifications = openTool;
+  openTool = function(name) {
+    const result = previousOpenToolForNotifications.apply(this, arguments);
+    if (name === "subscriptions" && adminMode) loadPreferences();
+    return result;
+  };
+})();

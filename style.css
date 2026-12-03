@@ -1558,3 +1558,53 @@ main{padding-bottom:20px}
 .subscription-notification-log-row .log-sent{color:#39bd91}.subscription-notification-log-row .log-failed{color:#ef7b7b}.subscription-notification-log-row .log-skipped{color:#d4a34b}
 .subscription-notification-disclaimer{margin:14px 0 0;color:var(--muted);font-size:11px;line-height:1.7}
 @media(max-width:680px){.subscription-notification-grid{grid-template-columns:1fr}.subscription-notification-footer{align-items:flex-start;flex-direction:column}.subscription-notify-days{align-items:flex-start;flex-direction:column;gap:9px}}
+\n\n
+
+
+/* PAYMENT HUB LOTTERY / INVOICE DISPLAY — styled cards, scoped to market tool */
+.lottery-section{margin:24px 0;padding:clamp(16px,2.5vw,26px);border:1px solid rgba(148,163,184,.18);border-radius:20px;background:linear-gradient(145deg,rgba(99,102,241,.075),rgba(255,255,255,.025));box-shadow:0 14px 34px rgba(0,0,0,.16)}
+.lottery-section .market-section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.lottery-section .market-section-heading h3{margin:0;color:var(--text);font-size:clamp(18px,2vw,22px);font-weight:800}
+.lottery-section .market-section-heading p{margin:5px 0 0;color:var(--muted);font-size:13px}
+#draw-refresh{white-space:nowrap;min-height:42px;padding:10px 16px;border-radius:12px}
+.market-updated{margin:10px 0 16px;padding:10px 13px;border:1px solid rgba(148,163,184,.14);border-radius:10px;background:rgba(148,163,184,.06);color:var(--muted);font-size:12px}
+.draw-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.draw-card{min-width:0;padding:18px;border:1px solid rgba(148,163,184,.18);border-radius:16px;background:var(--glass,rgba(255,255,255,.055));box-shadow:0 8px 22px rgba(0,0,0,.12);color:var(--text);overflow-wrap:anywhere}
+.draw-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:15px}
+.draw-card-head h4,.draw-card>h4{margin:0;color:var(--text);font-size:16px;font-weight:800}
+.draw-card-head p{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+.draw-tag{flex-shrink:0;padding:5px 9px;border-radius:999px;background:rgba(100,167,255,.12);color:var(--accent-1);font-size:10px;font-weight:750}
+.draw-tag-today{background:rgba(52,211,153,.13);color:var(--success)}
+.draw-balls{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.draw-ball{display:inline-flex;align-items:center;justify-content:center;width:clamp(30px,3vw,38px);height:clamp(30px,3vw,38px);border-radius:50%;background:linear-gradient(145deg,#ff6b75,#e43e59);color:white;font-size:13px;font-weight:850;box-shadow:0 3px 9px rgba(228,62,89,.2)}
+.draw-extra{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,.14)}
+.draw-extra>span{color:var(--muted);font-size:12px}
+.draw-extra .draw-ball{background:linear-gradient(145deg,#5aa8ff,#3474df)}
+.invoice-result{margin-top:14px}
+.invoice-draw-card .invoice-prize{display:grid;grid-template-columns:75px minmax(0,1fr);align-items:center;gap:10px;margin:9px 0;padding:10px 12px;border-radius:10px;background:rgba(148,163,184,.07)}
+.invoice-prize label{color:var(--muted);font-size:12px}
+.invoice-prize strong{font-size:clamp(16px,2vw,20px);letter-spacing:.045em;color:var(--text);overflow-wrap:anywhere}
+.invoice-source-note{margin:12px 0;color:var(--muted);font-size:11px;line-height:1.6}
+.draw-card>a,.draw-official-links a{display:inline-flex;margin-top:8px;color:var(--accent-1);font-size:12px;font-weight:700;text-decoration:none}
+.draw-card>a:hover,.draw-official-links a:hover{text-decoration:underline}
+.draw-error{color:#f59e9b;font-size:12px;line-height:1.6}
+.draw-official-fallback{margin-top:16px;padding:14px 16px;border:1px dashed rgba(148,163,184,.22);border-radius:13px;background:rgba(148,163,184,.035)}
+.draw-official-fallback h4{margin:0 0 8px;color:var(--text);font-size:13px}
+.draw-official-links{display:flex;flex-wrap:wrap;gap:12px 22px}
+.lottery-section .market-disclaimer{margin:12px 0 0;color:var(--muted);font-size:11px;line-height:1.65}
+@media(max-width:850px){.draw-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.lottery-section{padding:14px;border-radius:15px}.draw-results{grid-template-columns:1fr}.draw-card{padding:15px}.draw-card-head{margin-bottom:12px}.draw-balls{gap:6px}.draw-ball{width:34px;height:34px}.invoice-prize{grid-template-columns:65px minmax(0,1fr)!important}.draw-official-links{flex-direction:column;gap:4px}}
+
+
+/* LIGHT THEME: readable copy/feedback toast */
+:root[data-theme="light"] .toast,
+[data-theme="light"] .toast {
+  background: linear-gradient(180deg, #24324a, #172238);
+  color: #ffffff;
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 12px 28px rgba(25,38,62,.24);
+}
+:root[data-theme="light"] .toast.show,
+[data-theme="light"] .toast.show {
+  color: #ffffff;
+}

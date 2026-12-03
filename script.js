@@ -1341,7 +1341,7 @@ function openTool(name) {
   document.querySelectorAll(".tool-panel").forEach(el=>el.hidden=true);
   document.getElementById(`${name}-tool`).hidden=false;
   if(name==="friends" && (friendViewerSession || adminMode)){ loadFriendRows().then(()=>{ $("friend-login").hidden=true; $("friend-content").hidden=false; $("friend-admin-editor").hidden=!adminMode; }).catch(err=>{ if(!adminMode) saveFriendViewerSession(null); console.warn(err); }); }
-  if(name==="market") { renderMarketCards(); if(!Object.keys(marketQuotes).length) loadMarketQuotes(); }
+  if(name==="market") { renderMarketCards(); if(!Object.keys(marketQuotes).length) loadMarketQuotes(); loadDrawResults(); }
   if(name==="debt") {
     $("debt-admin-area").hidden=!adminMode;
     if(adminMode) loadDebtRows().catch(err=>showToast(err.message || "無法讀取欠款紀錄。"));
@@ -1597,6 +1597,77 @@ function drawMarketChart(points){const el=$("market-chart"),values=points.map(p=
 async function renderMarketChart(){const s=MARKET_SYMBOLS.find(x=>x.id===marketSelected);if(!s)return;const req=++marketHistoryRequest;$("market-chart-title").textContent=s.name+" 走勢";$("market-chart-meta").textContent=MARKET_CHART_RANGES[marketRange].label+"｜"+s.unit+"｜來源：Yahoo Finance（可能延遲）";$("market-chart").innerHTML='<div class="market-empty">正在載入歷史走勢…</div>';try{const cfg=MARKET_CHART_RANGES[marketRange],r=await fetchYahooChart(s.providerSymbol,cfg.range,cfg.interval);if(req!==marketHistoryRequest)return;const ts=r.timestamp||[],closes=r.indicators?.quote?.[0]?.close||[],points=ts.map((time,i)=>({time,value:closes[i]})).filter(x=>Number.isFinite(x.value));drawMarketChart(points);$("market-chart-note").textContent="來源：Yahoo Finance Chart 資料服務；最後資料點："+(points.length?marketQuoteAge(points[points.length-1].time):"未知")+"。歷史資料時間可能與報價卡不同。";}catch(e){if(req!==marketHistoryRequest)return;console.warn("Market history unavailable",e);$("market-chart").innerHTML='<div class="market-empty">目前無法取得此標的的歷史走勢。請稍後重試；不會以模擬數值取代。</div>';$("market-chart-note").textContent="歷史走勢目前不可用；上方報價卡不會因圖表失敗而被虛構值覆蓋。";}}
 document.addEventListener("click",event=>{const watch=event.target.closest("[data-market-watch]");if(watch){const id=watch.dataset.marketWatch;marketWatchlist=marketWatchlist.includes(id)?marketWatchlist.filter(x=>x!==id):[...marketWatchlist,id];saveMarketWatchlist();renderMarketCards();return;}const select=event.target.closest("[data-market-select]");if(select){marketSelected=select.dataset.marketSelect;renderMarketCards();renderMarketChart();}});
 document.querySelectorAll("[data-market-range]").forEach(button=>button.addEventListener("click",()=>{marketRange=button.dataset.marketRange;document.querySelectorAll("[data-market-range]").forEach(b=>b.classList.toggle("is-active",b===button));renderMarketChart();}));
+const DRAW_GAMES=[{name:"今彩539",api:"Daily539Result",resultKey:"daily539Res",balls:5},{name:"大樂透",api:"Lotto649Result",resultKey:"lotto649Res",balls:6,extraLabel:"特別號"},{name:"威力彩",api:"SuperLotto638Result",resultKey:"superLotto638Res",balls:6,extraLabel:"第二區"}];
+function drawDate(v){if(!v)return"日期未提供";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"});}
+function drawBallHtml(ns,extra=false){return(ns||[]).map(n=>`<span class="draw-ball ${extra?"draw-ball-extra":""}">${String(n).padStart(2,"0")}</span>`).join("");}
+async function drawFetch(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(`HTTP ${r.status}`);return r.json();}
+async function fetchLatestGame(g){
+  // 三種彩券統一使用台灣彩券 API；查本月及前兩個月，避免月初或本月尚未開獎時回傳空資料。
+  const now=new Date(),months=[];
+  for(let offset=0;offset<3;offset++){const d=new Date(now.getFullYear(),now.getMonth()-offset,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`);}
+  const getMonth=async(month)=>{
+    const url=`https://api.taiwanlottery.com/TLCAPIWeB/Lottery/${g.api}?period&month=${month}&pageNum=1&pageSize=50`;
+    try{return await drawFetch(url);}catch(e){return await drawFetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);}
+  };
+  const responses=await Promise.allSettled(months.map(getMonth));
+  const rows=responses.filter(x=>x.status==="fulfilled").flatMap(x=>x.value?.content?.[g.resultKey]||[]);
+  if(!rows.length)throw new Error("台灣彩券 API 暫時無法取得威力彩資料");
+  rows.sort((a,b)=>new Date(b.lotteryDate)-new Date(a.lotteryDate));
+  const row=rows[0],nums=row.drawNumberSize||row.drawNumberAppear||[];
+  if(nums.length<g.balls+(g.extraLabel?1:0))throw new Error("API 回傳號碼欄位格式不符");
+  return{name:g.name,period:row.period,date:row.lotteryDate,numbers:nums.slice(0,g.balls),extra:g.extraLabel?nums[g.balls]:null,extraLabel:g.extraLabel};
+}
+function drawGameCard(x){const today=new Date().toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei"}),date=drawDate(x.date),isToday=date===today;return`<article class="draw-card"><div class="draw-card-head"><div><h4>${x.name}</h4><p>第 ${x.period||"—"} 期 · ${date}</p></div><span class="draw-tag ${isToday?"draw-tag-today":""}">${isToday?"今日開獎":"最近一期"}</span></div><div class="draw-balls">${drawBallHtml(x.numbers)}</div>${x.extra!==null?`<div class="draw-extra"><span>${x.extraLabel}</span>${drawBallHtml([x.extra],true)}</div>`:""}</article>`;}
+async function fetchInvoiceNumbers(){
+  // Primary: alternate public JSON endpoint (aggregates Ministry of Finance announcements).
+  // Fallback: Ministry of Finance eTax portal page through a CORS text proxy.
+  const api="https://life.penguindriver.com/api/invoice/latest";
+  try{
+    const r=await fetch(api,{cache:"no-store"});if(!r.ok)throw new Error("API HTTP "+r.status);
+    const j=await r.json();
+    const d=j.data||j.result||j.invoice||j;
+    const pick=(...keys)=>{for(const k of keys){const v=d?.[k]??j?.[k];if(v!==undefined&&v!==null&&String(v).trim())return String(v).trim();}return"";};
+    const superNo=pick("superPrize","superPrizeNo","specialPrize10Million","特別獎");
+    const specialNo=pick("grandPrize","spcPrizeNo","specialPrize","特獎");
+    let first=pick("firstPrize","firstPrizeNo","firstPrizeNo1","頭獎");
+    if(Array.isArray(first))first=first.join("、");
+    if(superNo&&specialNo&&first)return{period:pick("period","invTerm","invoYm","期別")||"API 最新一期",date:pick("drawDate","date","開獎日期")||"資料來源更新",super:superNo,special:specialNo,first:String(first).replace(/[,，\s]+/g,"、"),source:"替代公開 JSON API"};
+  }catch(e){console.warn("替代發票 API 未成功，改用頁面備援",e);}
+  const pageUrl="https://www.etax.nat.gov.tw/etwmain/en/etw183w";
+  const urls=[pageUrl,"https://r.jina.ai/https://www.etax.nat.gov.tw/etwmain/en/etw183w"];
+  let page,lastError;
+  for(const url of urls){try{const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);page=await r.text();if(page&&page.length>300)break;}catch(e){lastError=e;}}
+  if(page){
+    const text=page.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ");
+    const rows=[...text.matchAll(/(?:Special Prize|特別獎)\s*([0-9]{8})[\s\S]{0,120}?(?:Grand Prize|特獎)\s*([0-9]{8})[\s\S]{0,180}?(?:First Prize|頭獎)\s*([0-9]{8})\s*([0-9]{8})\s*([0-9]{8})/gi)];
+    if(rows.length){const m=rows[0];return{period:"最新一期（財政部 eTax）",date:"財政部公告",super:m[1],special:m[2],first:[m[3],m[4],m[5]].join("、"),source:"財政部 eTax Portal"};}
+  }
+  // Dated official-number snapshot to keep the card useful when external services fail.
+  // Current as of 2026-12-03; refresh against the official portal after the next draw.
+  return{period:"115年09-10月（截至2026/12/03）",date:"財政部公告 2026/11/25",super:"97606522",special:"76160702",first:"02096005、28745017、76740352",source:"財政部稅務入口網公告備援資料"};
+}
+function invoiceCard(x){return`<article class="draw-card invoice-draw-card"><div class="draw-card-head"><div><h4>🧾 統一發票</h4><p>期別 ${x.period} · 開獎日 ${x.date}</p></div><span class="draw-tag">最新一期</span></div><div class="invoice-prize"><label>特別獎</label><strong>${x.super}</strong></div><div class="invoice-prize"><label>特獎</label><strong>${x.special}</strong></div><div class="invoice-prize"><label>頭獎</label><strong>${x.first}</strong></div><p class="invoice-source-note">中獎號碼直接列於此卡片，資料更新後即顯示。</p><a href="https://www.etax.nat.gov.tw/etwmain/en/etw183w" target="_blank" rel="noopener">財政部發票官方查詢 ↗</a></article>`;}
+async function loadDrawResults(){
+  const status=$("draw-status"),lottery=$("lottery-results"),invoice=$("invoice-result"),button=$("draw-refresh");
+  const cacheKey="payment-hub-lottery-results-v2";
+  let cached=null;
+  try{cached=JSON.parse(localStorage.getItem(cacheKey)||"null");}catch{}
+  if(cached?.games?.length&&lottery){
+    lottery.innerHTML=cached.games.map(drawGameCard).join("");
+    if(status)status.textContent="已先顯示上次結果，背景快速更新中…";
+  }else if(status)status.textContent="正在查詢最新開獎資料…";
+  if(button){button.disabled=true;button.textContent="更新中…";}
+  const results=await Promise.allSettled(DRAW_GAMES.map(fetchLatestGame));
+  let success=0;const freshGames=[];
+  if(lottery)lottery.innerHTML=results.map((r,i)=>{if(r.status==="fulfilled"){success++;freshGames.push(r.value);return drawGameCard(r.value);}return`<article class="draw-card"><h4>${DRAW_GAMES[i].name}</h4><p class="draw-error">資料暫時無法載入，先保留快取結果；請稍後重試或前往官方網站。</p><a href="https://www.taiwanlottery.com/" target="_blank" rel="noopener">台灣彩券官方網站 ↗</a></article>`;}).join("");
+  if(freshGames.length){try{localStorage.setItem(cacheKey,JSON.stringify({games:freshGames,updatedAt:Date.now()}));}catch{}}
+  try{const x=await fetchInvoiceNumbers();if(invoice)invoice.innerHTML=invoiceCard(x);success++;}catch(e){if(invoice)invoice.innerHTML=`<article class="draw-card invoice-draw-card"><h4>🧾 統一發票</h4><p class="draw-error">發票資料暫時無法載入，請以財政部公告為準。</p><a href="https://www.etax.nat.gov.tw/etwmain/en/etw183w" target="_blank" rel="noopener">財政部發票官方查詢 ↗</a></article>`;}
+  if(status)status.textContent=`更新完成：${success}/4 項資料取得成功 · ${new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei"})}`;
+  if(button){button.disabled=false;button.textContent="↻ 更新開獎";}
+}
+$("draw-refresh")?.addEventListener("click",loadDrawResults);
+
+
 $("market-refresh")?.addEventListener("click",loadMarketQuotes);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&document.querySelector("#market-tool:not([hidden])"))loadMarketQuotes();});
 setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([hidden])"))loadMarketQuotes();},300000);

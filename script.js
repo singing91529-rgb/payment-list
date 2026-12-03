@@ -83,7 +83,8 @@ const BANK_LOGOS = {
   "807": "images/bank-logos/sinopac-logo.png",
   "700": "images/bank-logos/post-logo.png",
   "004": "images/bank-logos/bot-logo.png",
-  "826": "images/bank-logos/rakuten-logo.png"
+  "826": "images/bank-logos/rakuten-logo.png",
+  "810": "images/bank-logos/dbs-logo.png"
 };
 
 
@@ -465,7 +466,7 @@ function makeBankCard(bank) {
   const body = createEl("div", { class: "card-body" });
   const brand = createEl("span", { class: "bank-brand-wrap" });
   const logoUrl = BANK_LOGOS[bank.code];
-  const fallback = createEl("span", { class: `bank-brand-fallback${logoUrl ? " is-loading" : ""}` }, bank.code === "826" ? "Rakuten" : bank.name.replace(/銀行|世華/g, "").slice(0, 2));
+  const fallback = createEl("span", { class: `bank-brand-fallback${logoUrl ? " is-loading" : ""}` }, bank.code === "826" ? "Rakuten" : bank.code === "810" ? "DBS" : bank.name.replace(/銀行|世華/g, "").slice(0, 2));
   if (logoUrl) {
     const logo = createEl("img", { class: "bank-brand-logo", src: logoUrl, alt: `${bank.name} 品牌標誌`, loading: "lazy" });
     logo.addEventListener("load", () => fallback.remove());

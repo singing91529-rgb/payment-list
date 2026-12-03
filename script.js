@@ -1332,6 +1332,10 @@ function setActiveAppNav(page) {
 }
 function openTool(name) {
   setActiveAppNav(name);
+  const homeOverview = document.querySelector(".overview-strip");
+  const homeHero = document.querySelector(".hero");
+  if (homeOverview) homeOverview.hidden = true;
+  if (homeHero) homeHero.hidden = true;
   if (adminMode && $("admin-payment-lists")) $("admin-payment-lists").hidden = name !== "home";
   document.querySelectorAll(".tool-panel").forEach(el=>el.hidden=true);
   document.getElementById(`${name}-tool`).hidden=false;
@@ -1347,6 +1351,10 @@ function openTool(name) {
   document.getElementById(`${name}-tool`).scrollIntoView({behavior:"smooth",block:"start"});
 }
 function closeTools() {
+  const homeOverview = document.querySelector(".overview-strip");
+  const homeHero = document.querySelector(".hero");
+  if (homeOverview) homeOverview.hidden = false;
+  if (homeHero) homeHero.hidden = false;
   if (adminMode && $("admin-payment-lists")) $("admin-payment-lists").hidden = false;
   document.querySelectorAll(".tool-panel").forEach(el=>el.hidden=true);
   document.querySelector(".sections").hidden=false;

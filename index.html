@@ -146,6 +146,77 @@
       </div>
     </section>
 
+    <section id="credit-stats-tool" class="tool-panel container" hidden>
+      <div class="tool-heading">
+        <div><p class="admin-kicker">CREDIT CARD MANAGEMENT</p><h2>刷卡統計</h2><p class="muted">雲端同步管理銀行額度、信用卡、每月帳單、分期與網站內提醒。</p></div>
+        <button class="btn btn-secondary" type="button" data-close-tool>返回首頁</button>
+      </div>
+      <div class="credit-cloud-toolbar"><span id="credit-cloud-status" role="status">登入管理員後同步雲端資料</span><button id="credit-refresh" class="btn btn-secondary" type="button">↻ 同步資料</button></div>
+      <div class="credit-stats-summary" id="credit-stats-summary"></div>
+      <section class="tool-card credit-stats-section">
+        <div class="credit-section-heading"><div><h3>銀行額度管理</h3><p class="muted">同一家銀行的多張卡共用同一筆額度，額度只計算一次。</p></div><button id="credit-add-bank" class="btn" type="button">＋ 新增銀行額度</button></div>
+        <form id="credit-bank-form" class="credit-form-grid" hidden>
+          <input type="hidden" id="credit-bank-id">
+          <label>銀行名稱<input id="credit-bank-name" required maxlength="60" placeholder="例如：玉山銀行"></label>
+          <label>銀行總額度（元）<input id="credit-bank-limit" type="number" required min="0" step="1" placeholder="例如：100000"></label>
+          <label>目前已使用額度（元）<input id="credit-bank-used" type="number" required min="0" step="1" placeholder="手動輸入銀行目前使用金額"></label>
+          <div class="credit-form-actions"><button class="btn" type="submit">儲存銀行資料</button><button class="btn btn-secondary" id="credit-bank-cancel" type="button">取消</button></div>
+        </form>
+        <div id="credit-bank-list" class="credit-bank-list"></div>
+      </section>
+      <section class="tool-card credit-stats-section">
+        <div class="credit-section-heading"><div><h3>信用卡管理</h3><p class="muted">每張卡分別記錄末四碼、結帳日及最後繳款日。</p></div><button id="credit-add-card" class="btn" type="button">＋ 新增信用卡</button></div>
+        <form id="credit-card-form" class="credit-form-grid" hidden>
+          <input type="hidden" id="credit-card-id">
+          <label>所屬銀行<select id="credit-card-bank" required></select></label>
+          <label>卡片名稱<input id="credit-card-name" required maxlength="60" placeholder="例如：UBear、CUBE"></label>
+          <label>卡片末四碼<input id="credit-card-last4" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1234"></label>
+          <label>每月結帳日<input id="credit-card-close-day" type="number" required min="1" max="31" placeholder="例如：5"></label>
+          <label>每月最後繳款日<input id="credit-card-due-day" type="number" required min="1" max="31" placeholder="例如：25"></label>
+          <label>備註（選填）<input id="credit-card-note" maxlength="200" placeholder="自訂說明"></label>
+          <div class="credit-form-actions"><button class="btn" type="submit">儲存信用卡</button><button class="btn btn-secondary" id="credit-card-cancel" type="button">取消</button></div>
+        </form>
+        <div id="credit-card-list" class="credit-card-list"></div>
+      </section>
+      <section class="tool-card credit-stats-section">
+        <div class="credit-section-heading"><div><h3>每月帳單管理</h3><p class="muted">帳單金額與銀行額度使用金額分開記錄；支援部分繳款。</p></div><button id="credit-add-bill" class="btn" type="button">＋ 新增每月帳單</button></div>
+        <form id="credit-bill-form" class="credit-form-grid" hidden>
+          <input type="hidden" id="credit-bill-id">
+          <label>信用卡<select id="credit-bill-card" required></select></label>
+          <label>帳單月份<input id="credit-bill-month" type="month" required></label>
+          <label>帳單金額（元）<input id="credit-bill-amount" type="number" min="0" step="1" required></label>
+          <label>最後繳款日<input id="credit-bill-due" type="date" required></label>
+          <label>已繳金額（元）<input id="credit-bill-paid" type="number" min="0" step="1" value="0" required></label>
+          <label>備註（選填）<input id="credit-bill-note" maxlength="200"></label>
+          <div class="credit-form-actions"><button class="btn" type="submit">儲存帳單</button><button class="btn btn-secondary" id="credit-bill-cancel" type="button">取消</button></div>
+        </form>
+        <div id="credit-bill-list" class="credit-bill-list"></div>
+      </section>
+      <section class="tool-card credit-stats-section">
+        <div class="credit-section-heading"><div><h3>單筆分期管理</h3><p class="muted">記錄分期期數、起始月份及已繳期數，自動計算剩餘金額與預計到期月份。</p></div><button id="credit-add-installment" class="btn" type="button">＋ 新增分期</button></div>
+        <form id="credit-installment-form" class="credit-form-grid" hidden>
+          <input type="hidden" id="credit-installment-id">
+          <label>所屬信用卡<select id="credit-installment-card" required></select></label>
+          <label>分期項目<input id="credit-installment-title" required maxlength="100" placeholder="例如：手機、家電"></label>
+          <label>分期總金額（元）<input id="credit-installment-amount" type="number" required min="1" step="1"></label>
+          <label>分期期數<input id="credit-installment-count" type="number" required min="1" max="120" step="1"></label>
+          <label>分期起始月份<input id="credit-installment-start" type="month" required></label>
+          <label>已繳期數<input id="credit-installment-paid" type="number" required min="0" max="120" step="1" value="0"></label>
+          <div class="credit-form-actions"><button class="btn" type="submit">儲存分期</button><button class="btn btn-secondary" id="credit-installment-cancel" type="button">取消</button></div>
+        </form>
+        <div id="credit-installment-list" class="credit-installment-list"></div>
+      </section>
+      <section class="tool-card credit-stats-section">
+        <div class="credit-section-heading"><div><h3>額度使用歷史</h3><p class="muted">每次儲存銀行已使用額度時，系統會記錄當月快照。</p></div><button id="credit-export" class="btn btn-secondary" type="button">匯出備份</button></div>
+        <div id="credit-history"></div>
+        <p class="credit-private-note">銀行、信用卡、帳單及分期資料均以 Supabase 雲端資料為主；仍可隨時匯出 JSON 備份。</p>
+      </section>
+      <section class="tool-card credit-stats-section">
+        <div class="credit-section-heading"><div><h3>網站內提醒中心</h3><p class="muted">登入管理模式並開啟本頁時檢查帳單、額度及分期狀態。</p></div><span class="credit-reminder-count" id="credit-reminder-count">0</span></div>
+        <div id="credit-reminder-list" class="credit-reminder-list"><p class="muted">同步資料後顯示提醒。</p></div>
+      </section>
+    </section>
+
     <section id="debt-tool" class="tool-panel container" hidden>
       <div class="tool-heading"><div><p class="admin-kicker">PAYMENT REMINDER</p><h2>欠款提醒</h2><p class="muted">填寫款項資訊通知管理者；所有提醒紀錄僅管理帳號可查看。</p></div><button class="btn btn-secondary" type="button" data-close-tool>返回首頁</button></div>
       <div id="debt-public-card" class="tool-card debt-public-card">
@@ -443,6 +514,11 @@
     <button class="app-nav-item" type="button" data-nav-page="fx"><span class="app-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></span><span>匯率換算</span></button>
     <button class="app-nav-item" type="button" data-nav-page="market"><span class="app-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V4M3 20h18M6 16l5-5 3 2 6-8M15 5h5v5"/></svg></span><span>市場行情</span></button>
     <button class="app-nav-item" type="button" data-nav-page="debt"><span class="app-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span>欠款提醒</span></button>
+
+    <button id="credit-stats-nav" class="app-nav-item" type="button" data-nav-page="credit-stats" hidden>
+      <span class="app-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M7 15h4"/></svg></span>
+      <span>刷卡統計</span>
+    </button>
 
     <button id="subscription-nav" class="app-nav-item" type="button" data-nav-page="subscriptions" hidden>
       <span class="app-nav-icon" aria-hidden="true">

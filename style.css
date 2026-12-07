@@ -1608,3 +1608,49 @@ main{padding-bottom:20px}
 [data-theme="light"] .toast.show {
   color: #ffffff;
 }
+
+
+/* ---------- Credit Card Statistics ---------- */
+.bottom-app-nav.has-credit-card-nav{width:min(96vw,760px);grid-template-columns:repeat(7,minmax(0,1fr))}
+.bottom-app-nav.has-credit-card-nav .app-nav-item{min-width:0;padding-left:3px;padding-right:3px;font-size:11px}
+.bottom-app-nav.has-credit-card-nav .app-nav-icon svg{width:21px;height:21px}
+#credit-stats-tool{max-width:1120px}
+.credit-stats-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px auto 22px;max-width:1120px}
+.credit-stat-tile{padding:18px;border:1px solid var(--glass-border,rgba(128,128,128,.25));border-radius:16px;background:var(--card-bg,rgba(128,128,128,.07));display:flex;flex-direction:column;gap:8px;min-width:0}
+.credit-stat-tile>span,.credit-stat-tile small{color:var(--text-muted,var(--muted,#8993a4));font-size:.84rem}
+.credit-stat-tile strong{font-size:clamp(1.35rem,3vw,1.9rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.credit-progress{height:8px;border-radius:99px;background:var(--glass-border,rgba(128,128,128,.2));overflow:hidden;margin:4px 0}
+.credit-progress i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#299b75,#4f9ee8)}
+.credit-stats-section{max-width:1120px}
+.credit-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.credit-section-heading h3{margin:0 0 5px}
+.credit-section-heading .muted{margin:0;font-size:.9rem}
+.credit-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;margin:12px 0 18px;border:1px solid var(--glass-border,rgba(128,128,128,.25));border-radius:14px;background:var(--input-bg,rgba(128,128,128,.04))}
+.credit-form-grid[hidden]{display:none!important}
+.credit-form-grid label{margin:0!important;min-width:0}
+.credit-form-actions{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+.credit-bank-list,.credit-card-list,.credit-installment-list{display:grid;gap:12px}
+.credit-bank-row,.credit-card-row,.credit-installment-row{padding:15px;border:1px solid var(--glass-border,rgba(128,128,128,.22));border-radius:14px;background:var(--input-bg,rgba(128,128,128,.035));min-width:0}
+.credit-bank-top,.credit-installment-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.credit-bank-row h4,.credit-card-row h4,.credit-installment-row h4{margin:0 0 5px}
+.credit-bank-row small,.credit-card-row small,.credit-installment-row small{display:block;color:var(--text-muted,var(--muted,#8993a4));margin-top:4px}
+.credit-bank-numbers,.credit-installment-data{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;margin-top:13px;font-size:.9rem}
+.credit-bank-numbers span,.credit-installment-data span{color:var(--text-muted,var(--muted,#8993a4))}
+.credit-bank-numbers b,.credit-installment-data b{color:var(--text-color,inherit);margin-left:4px}
+.credit-card-row{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.credit-card-row p{margin:6px 0;font-size:.9rem}
+.credit-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.credit-actions button{border:1px solid var(--glass-border,rgba(128,128,128,.25));border-radius:8px;padding:6px 10px;background:var(--card-bg,transparent);color:inherit;cursor:pointer}
+.credit-status{font-size:.8rem;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.credit-status.is-active{background:rgba(234,179,8,.14);color:#b7791f}
+.credit-status.is-done{background:rgba(22,163,74,.14);color:#16834a}
+.credit-history-table{display:grid;gap:0;overflow-x:auto}
+.credit-history-head,.credit-history-row{display:grid;grid-template-columns:1fr 1.4fr 1fr .8fr;gap:10px;padding:10px 8px;border-bottom:1px solid var(--glass-border,rgba(128,128,128,.18));min-width:440px}
+.credit-history-head{font-weight:700;color:var(--text-muted,var(--muted,#8993a4));font-size:.85rem}
+.credit-private-note{font-size:.82rem;color:var(--text-muted,var(--muted,#8993a4));margin:16px 0 0}
+@media(max-width:700px){.credit-stats-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.credit-section-heading{align-items:flex-start;flex-direction:column}.credit-section-heading>.btn{width:100%}.credit-card-row{align-items:flex-start;flex-direction:column}.credit-actions{justify-content:flex-start}.credit-form-grid{grid-template-columns:1fr}}
+@media(max-width:420px){.credit-stat-tile{padding:13px}.bottom-app-nav.has-credit-card-nav{width:calc(100% - 8px);gap:1px;padding:5px}.bottom-app-nav.has-credit-card-nav .app-nav-item{padding:5px 1px;font-size:9px;gap:2px}.bottom-app-nav.has-credit-card-nav .app-nav-icon svg{width:18px;height:18px}}
+
+/* Credit statistics cloud edition */
+.credit-cloud-toolbar{max-width:1120px;margin:12px auto;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted,#777);font-size:13px}.credit-cloud-toolbar #credit-cloud-status.is-error{color:#c0392b}.credit-bill-row,.credit-reminder-row{padding:16px;border:1px solid var(--border,#ddd);border-radius:14px;margin:10px 0;background:var(--card-bg,transparent)}.credit-bill-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.credit-bill-head h4{margin:0 0 5px}.credit-bill-row small,.credit-reminder-row p{display:block;color:var(--muted,#777);margin:5px 0}.credit-reminder-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.credit-reminder-row.danger{border-left:4px solid #dc4444}.credit-reminder-row.warning{border-left:4px solid #e6a23c}.credit-reminder-row.info{border-left:4px solid #5489ce}.credit-reminder-count{display:inline-flex;min-width:28px;height:28px;align-items:center;justify-content:center;border-radius:50%;background:var(--accent,#345);color:white;font-weight:700}.credit-status.is-overdue{background:#fee2e2;color:#b91c1c}.credit-status{display:inline-flex;white-space:nowrap}.credit-private-note{color:var(--muted,#777);font-size:12px}.bottom-app-nav.has-credit-card-nav{grid-template-columns:repeat(8,minmax(0,1fr));width:min(98vw,850px)}
+@media(max-width:700px){.credit-cloud-toolbar{align-items:flex-start;flex-direction:column}.credit-cloud-toolbar button{width:100%}.credit-reminder-row{flex-direction:column}.credit-bill-head{flex-direction:column}.bottom-app-nav.has-credit-card-nav{width:calc(100% - 6px)}}

@@ -57,3 +57,34 @@ Payment method creation, editing, deletion, and visibility changes are written t
 - Mobile card layout reduces QR and logo sizes while preserving account/action readability.
 
 \n## 新增：親友轉帳與匯率換算\n\n- 首頁新增「親友轉帳資料」及「匯率換算」入口。\n- 親友查詢使用 Auth 使用者 `payment-viewer@payment-hub.local`；訪客只輸入該使用者建立時設定的共用密碼。此登入狀態獨立儲存，不會覆蓋管理員工作階段。\n- 管理員登入後可在親友頁新增、編輯、刪除資料；資料庫 RLS 仍是最終權限控管。\n- 請先執行 `SUPABASE_PRIVATE_FEATURES.sql`，確認 Viewer UID 與 SQL 中的 UID 一致。\n- 匯率頁直接嘗試讀取台灣銀行當日 CSV；若瀏覽器跨網域政策阻擋，頁面會顯示無法取得資料，不會捏造匯率。\n
+
+## 刷卡統計（管理模式）
+- 管理銀行共用額度，手動輸入銀行總額度與目前已使用額度；同銀行多張卡共用同一筆額度。
+- 管理信用卡名稱、末四碼、每月結帳日與最後繳款日。
+- 管理單筆分期，依總金額、期數、起始月份及已繳期數計算每期金額、剩餘金額與預計到期月份。
+- 每次儲存銀行額度時記錄當月額度快照，並可匯出 JSON 備份。
+- 刷卡統計資料目前儲存在瀏覽器 localStorage，僅限該瀏覽器／裝置使用，不會自動同步至 Supabase 或其他裝置。
+
+## 刷卡統計進階版（Supabase 雲端同步）
+
+本版本新增管理員限定的刷卡統計功能，資料以 Supabase 為主，不使用 localStorage 作為正式資料來源。
+
+### 啟用方式
+1. 先將本 ZIP 部署至 GitHub Pages（保留原有 Supabase URL、Publishable Key 與既有管理員登入設定）。
+2. 開啟 Supabase 專案的 SQL Editor，完整執行 `SUPABASE_CREDIT_STATS.sql` 一次，建立銀行、信用卡、額度歷史、帳單、分期及提醒資料表。
+3. 重新整理網站，以既有管理員帳號登入管理模式，即可看到「刷卡統計」入口。
+4. 新增銀行額度後，再新增信用卡；帳單及分期必須關聯到既有信用卡。
+
+### 功能與資料規則
+- 同一家銀行的多張卡共用一筆銀行額度，額度不按卡片重複加總。
+- 已使用額度由管理員手動更新；每次更新會保存當月額度快照。
+- 每月帳單獨立記錄帳單金額、到期日及已繳金額，支援部分繳款。
+- 分期獨立記錄總額、期數、起始月份與已繳期數，不與帳單金額重複加總。
+- 網站內提醒會在管理員開啟刷卡統計頁時檢查未繳帳單、逾期帳單、額度使用率及即將結束的分期；可標記已處理。
+- 可匯出 JSON 備份。資料同步需網路連線及 Supabase 資料表已建立。
+
+### 安全性
+刷卡統計入口沿用 Payment Hub 既有管理模式；SQL 資料表使用既有 `public.is_payment_admin()` 管理員判斷函式限制存取。未增加第二套登入介面。請勿公開分享管理員登入憑證。
+
+### 尚未完成的外部設定
+此 ZIP 不會自動替你執行 Supabase SQL，也無法代替你部署 GitHub Pages。必須先完成上述 SQL 步驟，否則頁面會顯示雲端資料表尚未建立的錯誤提示。

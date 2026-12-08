@@ -159,7 +159,7 @@
           <input type="hidden" id="credit-bank-id">
           <label>銀行名稱<input id="credit-bank-name" required maxlength="60" placeholder="例如：玉山銀行"></label>
           <label>銀行總額度（元）<input id="credit-bank-limit" type="number" required min="0" step="1" placeholder="例如：100000"></label>
-          <label>目前刷卡金額（元）<input id="credit-bank-used" type="number" required min="0" step="1" placeholder="手動輸入目前刷卡金額，不含剩餘分期"></label>
+          <p class="credit-form-hint">已使用額度由此銀行信用卡的未繳帳單自動加總；分期餘額不計入。</p>
           <div class="credit-form-actions"><button class="btn" type="submit">儲存銀行資料</button><button class="btn btn-secondary" id="credit-bank-cancel" type="button">取消</button></div>
         </form>
         <div id="credit-bank-list" class="credit-bank-list"></div>

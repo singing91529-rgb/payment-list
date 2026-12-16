@@ -718,6 +718,12 @@ a { color: inherit; text-decoration: none; }
    Personal admin workspace
    ========================= */
 .admin-toggle { flex:0 0 auto; white-space:nowrap; }
+.admin-footer-link { background:none; border:0; padding:4px 0; color:var(--muted); font:inherit; font-size:11px; cursor:pointer; opacity:.65; }
+.admin-footer-link:hover,.admin-footer-link:focus-visible { opacity:1; text-decoration:underline; }
+.usdt-network-warning { margin:10px 0; padding:10px 12px; border:1px solid rgba(245,180,80,.45); border-radius:10px; background:rgba(245,180,80,.12); color:#f2c879; font-size:12px; line-height:1.6; }
+:root[data-theme="light"] .usdt-network-warning { color:#8a5a00; background:rgba(245,180,80,.16); }
+.credit-incomplete-warning { display:block; margin-top:6px; color:#f2c879; font-size:12px; line-height:1.6; }
+:root[data-theme="light"] .credit-incomplete-warning { color:#8a5a00; }
 .admin-panel {
   position:relative;
   z-index:5;

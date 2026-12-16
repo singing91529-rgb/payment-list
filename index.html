@@ -22,7 +22,7 @@
       </div>
       <div class="header-tools">
         <button id="theme-toggle" class="btn btn-secondary theme-toggle" type="button" aria-label="Switch color theme">☀ 淺色</button>
-        <button id="admin-toggle" class="btn admin-toggle" type="button">Admin Mode</button>
+        <button id="admin-toggle" class="btn admin-toggle" type="button" hidden>Admin Mode</button>
       </div>
     </div>
   </header>
@@ -128,7 +128,7 @@
     </section>
 
     <section id="fx-tool" class="tool-panel container" hidden>
-      <div class="tool-heading"><div><p class="admin-kicker">CURRENCY CONVERTER</p><h2>匯率換算</h2><p class="muted">台灣銀行牌告匯率；匯率以銀行實際公告為準。</p></div><button class="btn btn-secondary" type="button" data-close-tool>返回首頁</button></div>
+      <div class="tool-heading"><div><p class="admin-kicker">CURRENCY CONVERTER</p><h2>匯率換算</h2><p class="muted">優先使用台灣銀行牌告匯率；無法取得時改用公開市場參考匯率，實際來源會標示於結果下方。</p></div><button class="btn btn-secondary" type="button" data-close-tool>返回首頁</button></div>
       <div class="tool-card fx-card">
         <label>匯率種類<select id="fx-type"><option value="spot">即期匯率</option><option value="cash">現金匯率</option></select></label>
         <label>幣別<select id="fx-currency"><option value="JPY">日圓 JPY</option><option value="USD">美元 USD</option><option value="KRW">韓元 KRW</option><option value="AUD">澳幣 AUD</option><option value="CNY">人民幣 CNY</option></select></label>
@@ -141,7 +141,7 @@
           <label>台幣金額<input id="fx-twd" type="number" min="0" step="any" placeholder="自動計算" inputmode="decimal" readonly></label>
         </div>
         <div class="fx-result"><span id="fx-result-label">外幣換算台幣</span><strong id="fx-result">載入匯率中…</strong></div>
-        <p id="fx-rate-detail" class="muted" role="status">資料來源：台灣銀行。載入中…</p>
+        <p id="fx-rate-detail" class="muted" role="status">資料來源：載入中…</p>
         <button id="fx-refresh" class="btn btn-secondary" type="button">更新匯率</button>
       </div>
     </section>
@@ -488,7 +488,7 @@
       <!-- USDT -->
       <div class="section-block">
         <h3 class="section-title">💰 USDT (TRC20)</h3>
-        <div class="usdt-card card glass payment-card" data-payment-id="usdt:trc20" data-search="USDT TRC20 Wallet Address TUGa6c6cDDdQsdc2YaNyhEhJJFhcdyy2T2">
+        <div class="usdt-card card glass payment-card" data-payment-id="usdt:trc20" data-search="USDT TRC20 Wallet Address TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2">
           <div class="card-media">
             <img src="images/ustd.jpg" alt="USDT (TRC20)" class="card-img qr-img payment-qr" data-provider="USDT (TRC20)" data-full="images/ustd.jpg">
           </div>
@@ -498,7 +498,8 @@
               <button class="favorite-toggle" type="button" data-action="favorite" data-payment-id="usdt:trc20" aria-label="Add USDT (TRC20) to favorites" aria-pressed="false">★</button>
             </div>
             <p class="muted">Wallet Address</p>
-            <pre id="usdt-address" class="address">TUGa6c6cDDdQsdc2YaNyhEhJJFhcdyy2T2</pre>
+            <p class="usdt-network-warning" role="alert">⚠ 僅支援 TRC20（Tron）網路：轉帳前請確認錢包選擇的網路與此地址一致，選錯網路資產可能無法找回。</p>
+            <pre id="usdt-address" class="address">TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2</pre>
             <div class="card-actions">
               <button class="btn ripple" id="copy-usdt" data-action="copy-usdt">Copy Wallet Address</button>
             </div>
@@ -533,6 +534,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>© 2026 Payment Hub</p>
+      <button id="admin-footer-link" class="admin-footer-link" type="button">管理員登入</button>
     </div>
   </footer>
 
@@ -576,6 +578,7 @@
         <button id="add-wallet" class="btn" type="button">＋ Add e-wallet</button>
         <button id="export-data" class="btn btn-secondary" type="button">Export backup</button>
         <button id="import-data" class="btn btn-secondary" type="button">Import backup</button>
+        <button id="toggle-sensitive-mask" class="btn btn-secondary" type="button" aria-pressed="false">顯示完整帳號</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
       <form id="payment-editor" class="payment-editor" hidden>

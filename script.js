@@ -73,7 +73,7 @@ const EWALLETS = [
   { name: "全盈Pay", image: "images/全盈.jpg" }
 ];
 
-let USDT_ADDRESS = "TUGa6c6cDDdQsdc2YaNyhEhJJFhcdyy2T2";
+let USDT_ADDRESS = "TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2";
 const BANK_LOGOS = {
   "013": "images/bank-logos/cathay-logo.png",
   "822": "images/bank-logos/ctbc-logo.png",
@@ -167,6 +167,13 @@ async function loadCloudPayments() {
   BANKS.splice(0, BANKS.length, ...banks);
   EWALLETS.splice(0, EWALLETS.length, ...wallets);
   cloudReady = true;
+  const knownIds = new Set([
+    ...BANKS.map(bank => `bank:${bank.code}`),
+    ...EWALLETS.map(wallet => `ewallet:${wallet.name}`),
+    "usdt:trc20"
+  ]);
+  const pruned = [...favorites].filter(id => !knownIds.has(id));
+  if (pruned.length) { pruned.forEach(id => favorites.delete(id)); saveFavorites(); }
   renderCloudData();
 }
 function renderCloudData() {
@@ -276,6 +283,14 @@ const ADMIN_SALT_KEY = "payment-hub-admin-salt-v1";
 const HISTORY_KEY = "payment-hub-admin-history-v1";
 const THEME_KEY = "payment-hub-theme-v1";
 let adminMode = false;
+let sensitiveRevealed = false;
+function maskAccount(value) {
+  const text = String(value || "");
+  if (!text) return "";
+  if (text.length <= 4) return "••••";
+  return `${"•".repeat(Math.min(8, text.length - 4))}${text.slice(-4)}`;
+}
+function displayAccount(value) { return sensitiveRevealed ? String(value || "") : maskAccount(value); }
 let personalData = loadPersonalData();
 
 function loadPersonalData() {
@@ -832,6 +847,7 @@ async function requestAdminAccess() {
 }
 function enterAdminMode() {
   adminMode = true;
+  adminToggle.hidden = false;
   adminPanel.hidden = false;
   adminToggle.textContent = "Admin Mode ✓";
   renderAdminLists();
@@ -843,6 +859,10 @@ function enterAdminMode() {
 }
 function exitAdminMode() {
   adminMode = false;
+  sensitiveRevealed = false;
+  adminToggle.hidden = true;
+  const maskButton = $("toggle-sensitive-mask");
+  if (maskButton) { maskButton.textContent = "顯示完整帳號"; maskButton.setAttribute("aria-pressed", "false"); }
   adminPanel.hidden = true;
   editor.hidden = true;
   adminToggle.textContent = "Admin Mode";
@@ -854,7 +874,7 @@ function renderAdminLists() {
   const renderList = (items, type, target) => {
     target.replaceChildren();
     items.forEach((item, index) => {
-      const label = `${type === "bank" ? `${item.name} · ${item.code} · ${item.account}` : item.name}${item.hidden ? " · 已隱藏" : ""}`;
+      const label = `${type === "bank" ? `${item.name} · ${item.code} · ${displayAccount(item.account)}` : item.name}${item.hidden ? " · 已隱藏" : ""}`;
       const row = createEl("div", { class: "admin-list-row" },
         createEl("span", { class: "admin-item-label" }, label),
         createEl("span", { class: "admin-item-actions" },
@@ -898,6 +918,16 @@ function readImageFile(file) {
   });
 }
 adminToggle.addEventListener("click", () => adminMode ? exitAdminMode() : requestAdminAccess());
+$("admin-footer-link")?.addEventListener("click", () => adminMode ? exitAdminMode() : requestAdminAccess());
+if (new URLSearchParams(location.search).get("admin") === "1") adminToggle.hidden = false;
+$("toggle-sensitive-mask")?.addEventListener("click", () => {
+  sensitiveRevealed = !sensitiveRevealed;
+  const button = $("toggle-sensitive-mask");
+  button.textContent = sensitiveRevealed ? "隱藏完整帳號" : "顯示完整帳號";
+  button.setAttribute("aria-pressed", String(sensitiveRevealed));
+  renderAdminLists();
+  if (typeof renderFriendRows === "function") renderFriendRows();
+});
 adminExit.addEventListener("click", exitAdminMode);
 $("add-bank").addEventListener("click", () => openEditor("bank"));
 $("add-wallet").addEventListener("click", () => openEditor("wallet"));
@@ -967,19 +997,85 @@ $("export-data").addEventListener("click", () => {
   showToast("Backup exported.");
 });
 $("import-data").addEventListener("click", () => importFile.click());
+function backupKeyOf(item, type) {
+  return type === "bank" ? `bank:${String(item.code || "").trim()}` : `wallet:${String(item.name || "").trim().toLocaleLowerCase()}`;
+}
+function diffBackup(current, incoming) {
+  const summarize = (currentList, incomingList, type) => {
+    const currentMap = new Map(currentList.map(item => [backupKeyOf(item, type), item]));
+    const incomingMap = new Map(incomingList.map(item => [backupKeyOf(item, type), item]));
+    let added = 0, modified = 0, removed = 0, unchanged = 0;
+    incomingMap.forEach((item, key) => {
+      if (!currentMap.has(key)) added += 1;
+      else if (JSON.stringify(currentMap.get(key)) !== JSON.stringify(item)) modified += 1;
+      else unchanged += 1;
+    });
+    currentMap.forEach((item, key) => { if (!incomingMap.has(key)) removed += 1; });
+    return { added, modified, removed, unchanged };
+  };
+  const banks = summarize(current.banks, incoming.banks, "bank");
+  const wallets = summarize(current.ewallets, incoming.ewallets, "wallet");
+  return {
+    added: banks.added + wallets.added,
+    modified: banks.modified + wallets.modified,
+    removed: banks.removed + wallets.removed,
+    unchanged: banks.unchanged + wallets.unchanged
+  };
+}
+function downloadBackupFile(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = createEl("a", { href: url, download: filename });
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+}
 importFile.addEventListener("change", async () => {
   const file = importFile.files[0];
   if (!file) return;
+  const previousData = personalData;
+  const previousStored = localStorage.getItem(PERSONAL_DATA_KEY);
   try {
     const data = JSON.parse(await file.text());
     if (data.format !== "payment-hub-personal-backup" || !Array.isArray(data.banks) || !Array.isArray(data.ewallets)) {
       throw new Error("This file is not a valid Payment Hub backup.");
     }
-    if (!confirm("Import this backup and replace the payment methods saved in this browser?")) return;
-    personalData = { banks: data.banks, ewallets: data.ewallets };
-    if (!persistPersonalData()) return;
-    recordActivity("匯入備份", "付款資料"); syncPaymentData(); renderAdminLists(); animateOverview(); showToast("Backup imported.");
-  } catch (error) { showToast(error.message || "Could not import backup."); }
+    const validItem = item => item && typeof item === "object" && typeof item.name === "string" && item.name.trim();
+    if (!data.banks.every(validItem) || !data.ewallets.every(validItem)) {
+      throw new Error("備份檔中有格式不正確的付款方式，已取消匯入。");
+    }
+    const incoming = { banks: data.banks, ewallets: data.ewallets };
+    const diff = diffBackup(previousData, incoming);
+    const preview = [
+      "匯入預覽（僅取代此瀏覽器保存的付款資料，不會直接修改雲端資料庫）：",
+      `新增 ${diff.added} 筆、修改 ${diff.modified} 筆、刪除 ${diff.removed} 筆、未變更 ${diff.unchanged} 筆。`,
+      "匯入前會自動下載目前資料的備份檔，並保留一份還原快照。",
+      "確定要匯入嗎？"
+    ].join("\n");
+    if (!confirm(preview)) return;
+    // Automatic pre-import backup: downloadable file + localStorage snapshot for rollback.
+    downloadBackupFile({
+      format: "payment-hub-personal-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      banks: previousData.banks,
+      ewallets: previousData.ewallets
+    }, "payment-hub-backup-before-import.json");
+    try {
+      localStorage.setItem("payment-hub-pre-import-backup-v1", JSON.stringify({
+        savedAt: new Date().toISOString(), banks: previousData.banks, ewallets: previousData.ewallets
+      }));
+    } catch (snapshotError) { console.warn("Pre-import snapshot could not be saved", snapshotError); }
+    personalData = incoming;
+    if (!persistPersonalData()) throw new Error("匯入失敗：瀏覽器儲存空間不足，已還原匯入前資料。");
+    recordActivity("匯入備份", "付款資料"); syncPaymentData(); renderAdminLists(); animateOverview(); showToast("備份已匯入（僅此瀏覽器）。");
+  } catch (error) {
+    // Roll back so a failed import never leaves partial data behind.
+    personalData = previousData;
+    try {
+      if (previousStored === null) localStorage.removeItem(PERSONAL_DATA_KEY);
+      else localStorage.setItem(PERSONAL_DATA_KEY, previousStored);
+    } catch (rollbackError) { console.warn("Import rollback storage failed", rollbackError); }
+    showToast(error.message || "Could not import backup.");
+  }
   finally { importFile.value = ""; }
 });
 
@@ -1006,14 +1102,6 @@ function startLiveClock() {
   update();
   window.setInterval(update, 1000);
 }
-
-document.getElementById("clear-history")?.addEventListener("click", () => {
-  if (confirm("確定清除所有操作歷史？")) {
-    localStorage.removeItem(HISTORY_KEY);
-    renderHistory();
-  }
-});
-
 
 /* ---------- Private friends directory (separate viewer session) ---------- */
 const FRIEND_VIEWER_EMAIL = "payment-viewer@payment-hub.local";
@@ -1059,9 +1147,17 @@ function renderFriendRows() {
     const top = createEl("div",{class:"tool-heading"},
       createEl("div",{},createEl("h3",{},row.name),createEl("p",{class:"muted"},`${row.bank_name || ""}${row.bank_code ? ` · ${row.bank_code}` : ""}${row.branch_name ? ` · ${row.branch_name}` : ""}`))
     );
-    const account = createEl("strong",{class:"friend-account"},row.account_number || "");
+    const account = createEl("strong",{class:"friend-account"},displayAccount(row.account_number));
     const actions = createEl("div",{class:"editor-actions"});
     actions.append(createEl("button",{class:"btn btn-secondary",type:"button",onclick:()=>copyText(row.account_number || "","已複製銀行帳號")},"複製帳號"));
+    let revealed = sensitiveRevealed;
+    const revealButton = createEl("button",{class:"btn btn-secondary",type:"button","aria-pressed":String(revealed),onclick:()=>{
+      revealed = !revealed;
+      account.textContent = revealed ? (row.account_number || "") : maskAccount(row.account_number);
+      revealButton.textContent = revealed ? "隱藏帳號" : "顯示帳號";
+      revealButton.setAttribute("aria-pressed", String(revealed));
+    }},revealed ? "隱藏帳號" : "顯示帳號");
+    actions.append(revealButton);
     if (adminMode) {
       actions.append(createEl("button",{class:"btn btn-secondary",type:"button",onclick:()=>fillFriendForm(row)},"編輯"));
       actions.append(createEl("button",{class:"btn btn-danger",type:"button",onclick:()=>deleteFriendRow(row)},"刪除"));
@@ -2446,7 +2542,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
   }
 
   async function loadItems() {
-    if(loading)return;
+    if(loading)return false;
     try{
       requireAdmin();
       loading=true;setStatus("正在讀取訂閱資料…");
@@ -2454,10 +2550,12 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
       items=await sbRequest("/rest/v1/"+TABLE+"?select=*&order=next_charge_on.asc.nullslast,created_at.desc",{},true);
       if(!Array.isArray(items))items=[];
       renderAll();
+      return true;
     }catch(error){
       setStatus(error.message||"無法讀取訂閱資料。");
       node("subscription-list").replaceChildren(make("p","subscription-error",error.message||"讀取失敗，請確認已執行資料庫 SQL。"));
       showToast(error.message||"訂閱資料讀取失敗。");
+      return false;
     }finally{loading=false;}
   }
 
@@ -2540,7 +2638,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
           method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(payload)
         },true);
       }
-      clearForm();await loadItems();showToast(id?"訂閱資料已更新。":"訂閱已新增。");
+      clearForm();const reloaded=await loadItems();showToast(reloaded?(id?"訂閱資料已更新。":"訂閱已新增。"):"已送出儲存，但重新讀取失敗，請重新整理確認，不要重複新增。");
     }catch(error){node("subscription-form-error").textContent=error.message||"儲存失敗。";}
     finally{const button=node("subscription-save");if(button){button.disabled=false;button.textContent="儲存訂閱";}}
   }
@@ -2558,7 +2656,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     requireAdmin();
     if(!confirm("確定刪除「"+row.service_name+"」的訂閱紀錄？"))return;
     await sbRequest("/rest/v1/"+TABLE+"?id=eq."+encodeURIComponent(row.id),{method:"DELETE"},true);
-    await loadItems();showToast("訂閱紀錄已刪除。");
+    const reloaded=await loadItems();showToast(reloaded?"訂閱紀錄已刪除。":"已送出刪除，但重新讀取失敗，請重新整理確認。");
   }
 
   node("subscription-add")?.addEventListener("click",()=>openForm());
@@ -2581,7 +2679,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
       const action=button.dataset.subAction;
       if(action==="edit")openForm(row);
       if(action==="toggle")await updateStatus(row,row.status==="active"?"paused":"active");
-      if(action==="cancel")await updateStatus(row,"cancelled");
+      if(action==="cancel"){if(confirm("確定將「"+row.service_name+"」標記為已取消訂閱？"))await updateStatus(row,"cancelled");}
       if(action==="delete")await deleteItem(row);
     }catch(error){showToast(error.message||"操作失敗。");}
   });
@@ -2953,7 +3051,8 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
       keys.forEach((k,i)=>data[k]=Array.isArray(values[i])?values[i]:[]);
       setStatus(`雲端同步完成 · ${new Date().toLocaleString("zh-TW")}`);
       render();
-    } catch(e) { setStatus(`雲端資料讀取失敗：${e.message}。請確認已執行 SUPABASE_CREDIT_STATS.sql。`,true); }
+      return true;
+    } catch(e) { setStatus(`雲端資料讀取失敗：${e.message}。請確認已執行 SUPABASE_CREDIT_STATS.sql。`,true); return false; }
     finally { loading=false; }
   }
   async function saveRow(table,row,id) {
@@ -2962,7 +3061,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     else await request(table,"",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(payload)});
   }
   async function deleteRow(table,id) { await request(table,`id=eq.${encodeURIComponent(id)}`,{method:"DELETE",headers:{Prefer:"return=minimal"}}); }
-  async function withSave(fn,success="已儲存並同步雲端。") { try { await fn(); await loadAll(); setStatus(success); } catch(e){setStatus(e.message||"儲存失敗",true);alert(e.message||"儲存失敗");} }
+  async function withSave(fn,success="已儲存並同步雲端。") { try { await fn(); const reloaded=await loadAll(); if(reloaded)setStatus(success); else setStatus("已送出儲存，但重新讀取失敗，請重新整理確認，不要重複新增。",true); } catch(e){setStatus(e.message||"儲存失敗",true);alert(e.message||"儲存失敗");} }
   async function snapshot(bank) {
     const ym=monthKey(new Date());
     const old=data.snapshots.find(x=>x.bank_id===bank.id&&x.snapshot_month===ym);
@@ -2971,9 +3070,21 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
   }
   function nextDue(day) { const now=new Date(); let d=new Date(now.getFullYear(),now.getMonth(),Math.min(day,new Date(now.getFullYear(),now.getMonth()+1,0).getDate())); if(d<new Date(now.getFullYear(),now.getMonth(),now.getDate())){const n=new Date(now.getFullYear(),now.getMonth()+1,1);d=new Date(n.getFullYear(),n.getMonth(),Math.min(day,new Date(n.getFullYear(),n.getMonth()+1,0).getDate()));} return `${d.getMonth()+1}/${d.getDate()}`; }
   function billRemaining(b){return Math.max(0,Number(b.bill_amount||0)-Number(b.paid_amount||0));}
+  function cardIncompleteReasons(c){
+    if(!c)return ["找不到對應信用卡"];
+    const reasons=[];
+    const last4=String(c.last4||"").trim();
+    if(!/^\d{4}$/.test(last4)||last4==="0000")reasons.push("末四碼未填寫或為預設值");
+    const closing=Number(c.closing_day),due=Number(c.due_day);
+    if(!Number.isInteger(closing)||closing<1||closing>31)reasons.push("結帳日缺漏或不正確");
+    if(!Number.isInteger(due)||due<1||due>31)reasons.push("繳款日缺漏或不正確");
+    if(last4==="0000"&&closing===1&&due===1)reasons.push("結帳日／繳款日可能為預設值");
+    return reasons;
+  }
+  const cardIncomplete=c=>cardIncompleteReasons(c).length>0;
   function reminders() {
     const out=[]; const now=new Date(); const todayIso=monthKey(now)+`-${String(now.getDate()).padStart(2,"0")}`;
-    for(const b of data.bills){const left=billRemaining(b);if(left<=0)continue;const due=new Date(`${b.due_date}T23:59:59`);const days=Math.ceil((due-new Date(`${todayIso}T00:00:00`))/86400000);const c=cardById(b.card_id);const label=`${bankById(c?.bank_id)?.bank_name||""} ${c?.card_name||"信用卡"}`;
+    for(const b of data.bills){const left=billRemaining(b);if(left<=0)continue;if(cardIncomplete(cardById(b.card_id)))continue;const due=new Date(`${b.due_date}T23:59:59`);const days=Math.ceil((due-new Date(`${todayIso}T00:00:00`))/86400000);const c=cardById(b.card_id);const label=`${bankById(c?.bank_id)?.bank_name||""} ${c?.card_name||"信用卡"}`;
       if(days<0)out.push({key:`bill-late-${b.id}`,title:`帳單已逾期：${label}`,detail:`尚未繳清 ${money(left)}，到期日 ${fmtDate(b.due_date)}`,level:"danger",bill:b});
       else if(days<=3)out.push({key:`bill-due-${b.id}`,title:`帳單即將到期：${label}`,detail:`尚未繳清 ${money(left)}，${days===0?"今天到期":`${days} 天後到期`}`,level:"warning",bill:b});
     }
@@ -2990,9 +3101,9 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     const bankList=$c("credit-bank-list"); if(bankList)bankList.innerHTML=data.banks.length?data.banks.map(b=>{const used=bankUsedAmount(b),r=Number(b.credit_limit)?used/Number(b.credit_limit)*100:0;return `<article class="credit-bank-row"><div class="credit-bank-top"><div><h4>${esc(b.bank_name)}</h4><small>共用額度 · ${bankCards(b.id).length} 張卡</small></div><div class="credit-actions"><button data-credit-edit-bank="${b.id}">編輯</button><button data-credit-delete-bank="${b.id}">刪除</button></div></div><div class="credit-bank-numbers"><span>總額度 <b>${money(b.credit_limit)}</b></span><span>未繳帳單 <b>${money(used)}</b></span><span>已使用 <b>${money(used)}</b></span><span>剩餘 <b>${money(Number(b.credit_limit)-used)}</b></span><b>${r.toFixed(1)}%</b></div><div class="credit-progress"><i style="width:${Math.min(100,r)}%"></i></div></article>`}).join(""):'<p class="muted">尚未新增銀行額度。</p>';
     const fillSelect=(id,rows,label)=>{const el=$c(id);if(!el)return;const old=el.value;el.innerHTML='<option value="">請選擇</option>'+rows.map(x=>`<option value="${x.id}">${esc(label(x))}</option>`).join("");if(rows.some(x=>x.id===old))el.value=old;};
     fillSelect("credit-card-bank",data.banks,b=>b.bank_name);fillSelect("credit-installment-card",data.cards,c=>`${bankById(c.bank_id)?.bank_name||""} · ${c.card_name} · ${c.last4}`);fillSelect("credit-bill-card",data.cards,c=>`${bankById(c.bank_id)?.bank_name||""} · ${c.card_name} · ${c.last4}`);
-    const cardList=$c("credit-card-list");if(cardList)cardList.innerHTML=data.cards.length?data.cards.map(c=>`<article class="credit-card-row"><div><h4>${esc(bankById(c.bank_id)?.bank_name||"未指定銀行")} · ${esc(c.card_name)}</h4><p>末四碼 •••• ${esc(c.last4)}　結帳日 ${c.closing_day} 日　繳款日 ${c.due_day} 日</p><small>下一次繳款日：約 ${nextDue(Number(c.due_day))}</small>${c.note?`<small>${esc(c.note)}</small>`:""}</div><div class="credit-actions"><button data-credit-edit-card="${c.id}">編輯</button><button data-credit-delete-card="${c.id}">刪除</button></div></article>`).join(""):'<p class="muted">尚未新增信用卡。</p>';
+    const cardList=$c("credit-card-list");if(cardList)cardList.innerHTML=data.cards.length?data.cards.map(c=>`<article class="credit-card-row"><div><h4>${esc(bankById(c.bank_id)?.bank_name||"未指定銀行")} · ${esc(c.card_name)}</h4><p>末四碼 •••• ${esc(c.last4)}　結帳日 ${c.closing_day} 日　繳款日 ${c.due_day} 日</p>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 資料不完整：${esc(cardIncompleteReasons(c).join("、"))}。帳單仍會計入額度使用率，但不會推算下一次繳款日或觸發繳款提醒，請補齊後再確認。</span>`:`<small>下一次繳款日：約 ${nextDue(Number(c.due_day))}</small>`}${c.note?`<small>${esc(c.note)}</small>`:""}</div><div class="credit-actions"><button data-credit-edit-card="${c.id}">編輯</button><button data-credit-delete-card="${c.id}">刪除</button></div></article>`).join(""):'<p class="muted">尚未新增信用卡。</p>';
     const instList=$c("credit-installment-list");if(instList)instList.innerHTML=data.installments.length?data.installments.map(x=>{const c=cardById(x.card_id);return `<article class="credit-installment-row"><div class="credit-installment-head"><div><h4>${esc(x.item_name)}</h4><small>${esc(c?.card_name||"卡片已刪除")} · ${fmtMonth(x.start_month)}</small></div><span class="credit-status ${remainCount(x)?"is-active":"is-done"}">${remainCount(x)?"分期中":"已完成"}</span></div><div class="credit-installment-data"><span>總額 <b>${money(x.total_amount)}</b></span><span>每期約 <b>${money(installmentPer(x))}</b></span><span>進度 <b>${x.paid_count}/${x.installment_count} 期</b></span><span>剩餘 <b>${money(remainAmount(x))}</b></span><span>預計到期 <b>${fmtMonth(endMonth(x))}</b></span></div><div class="credit-progress"><i style="width:${Math.min(100,Number(x.paid_count)/Number(x.installment_count)*100)}%"></i></div><div class="credit-actions"><button data-credit-edit-installment="${x.id}">編輯</button><button data-credit-delete-installment="${x.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未新增分期紀錄。</p>';
-    const billList=$c("credit-bill-list");if(billList){const rows=[...data.bills].sort((a,b)=>b.bill_month.localeCompare(a.bill_month));billList.innerHTML=rows.length?rows.map(b=>{const c=cardById(b.card_id),left=billRemaining(b);return `<article class="credit-bill-row"><div class="credit-bill-head"><div><h4>${fmtMonth(b.bill_month)}｜${esc(bankById(c?.bank_id)?.bank_name||"")} ${esc(c?.card_name||"信用卡")}</h4><small>繳款期限：${fmtDate(b.due_date)}</small></div><span class="credit-status ${left===0?"is-done":new Date(b.due_date+"T23:59:59")<new Date()?"is-overdue":"is-active"}">${left===0?"已繳清":left<Number(b.bill_amount)?"部分繳款":"未繳"}</span></div><div class="credit-installment-data"><span>帳單金額 <b>${money(b.bill_amount)}</b></span><span>已繳 <b>${money(b.paid_amount)}</b></span><span>尚欠 <b>${money(left)}</b></span></div>${b.note?`<small>${esc(b.note)}</small>`:""}<div class="credit-actions"><button data-credit-pay-bill="${b.id}">登記繳款</button><button data-credit-edit-bill="${b.id}">編輯</button><button data-credit-delete-bill="${b.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未建立每月帳單。</p>';}
+    const billList=$c("credit-bill-list");if(billList){const rows=[...data.bills].sort((a,b)=>b.bill_month.localeCompare(a.bill_month));billList.innerHTML=rows.length?rows.map(b=>{const c=cardById(b.card_id),left=billRemaining(b);return `<article class="credit-bill-row"><div class="credit-bill-head"><div><h4>${fmtMonth(b.bill_month)}｜${esc(bankById(c?.bank_id)?.bank_name||"")} ${esc(c?.card_name||"信用卡")}</h4><small>繳款期限：${fmtDate(b.due_date)}</small></div><span class="credit-status ${left===0?"is-done":new Date(b.due_date+"T23:59:59")<new Date()?"is-overdue":"is-active"}">${left===0?"已繳清":left<Number(b.bill_amount)?"部分繳款":"未繳"}</span></div><div class="credit-installment-data"><span>帳單金額 <b>${money(b.bill_amount)}</b></span><span>已繳 <b>${money(b.paid_amount)}</b></span><span>尚欠 <b>${money(left)}</b></span></div>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 對應信用卡資料不完整，此帳單保留並計入使用率，但不觸發繳款提醒。</span>`:""}${b.note?`<small>${esc(b.note)}</small>`:""}<div class="credit-actions"><button data-credit-pay-bill="${b.id}">登記繳款</button><button data-credit-edit-bill="${b.id}">編輯</button><button data-credit-delete-bill="${b.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未建立每月帳單。</p>';}
     const hist=$c("credit-history");if(hist){const rows=[...data.snapshots].sort((a,b)=>b.snapshot_month.localeCompare(a.snapshot_month)).slice(0,24);hist.innerHTML=rows.length?`<div class="credit-history-table"><div class="credit-history-head"><span>月份</span><span>銀行</span><span>已使用</span><span>使用率</span></div>${rows.map(s=>{const r=Number(s.credit_limit)?Number(s.used_amount)/Number(s.credit_limit)*100:0;return `<div class="credit-history-row"><span>${fmtMonth(s.snapshot_month)}</span><span>${esc(bankById(s.bank_id)?.bank_name||"已刪除銀行")}</span><span>${money(s.used_amount)}</span><span>${r.toFixed(1)}%</span></div>`}).join("")}</div>`:'<p class="muted">尚無額度歷史紀錄。</p>';}
     const rs=reminders();const rem=$c("credit-reminder-list");if(rem){const seen=new Set(data.reminders.map(x=>x.reminder_key));const fresh=rs.filter(x=>!seen.has(x.key));rem.innerHTML=rs.length?rs.map(r=>`<article class="credit-reminder-row ${r.level}"><div><strong>${esc(r.title)}</strong><p>${esc(r.detail)}</p></div><div><span class="credit-status">${r.level==="danger"?"需處理":r.level==="warning"?"提醒":"資訊"}</span><button type="button" data-credit-dismiss-reminder="${esc(r.key)}">已處理</button></div></article>`).join(""):'<p class="muted">目前沒有待處理提醒。</p>';const badge=$c("credit-reminder-count");if(badge)badge.textContent=String(fresh.length);}
   }
@@ -3001,7 +3112,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
   function openCard(c){render();reset("credit-card-form");$c("credit-card-id").value=c?.id||"";$c("credit-card-bank").value=c?.bank_id||"";$c("credit-card-name").value=c?.card_name||"";$c("credit-card-last4").value=c?.last4||"";$c("credit-card-close-day").value=c?.closing_day??"";$c("credit-card-due-day").value=c?.due_day??"";$c("credit-card-note").value=c?.note||"";show("credit-card-form",true);}
   function openInst(x){render();reset("credit-installment-form");$c("credit-installment-id").value=x?.id||"";$c("credit-installment-card").value=x?.card_id||"";$c("credit-installment-title").value=x?.item_name||"";$c("credit-installment-amount").value=x?.total_amount??"";$c("credit-installment-count").value=x?.installment_count??"";$c("credit-installment-start").value=x?.start_month||monthKey(new Date());$c("credit-installment-paid").value=x?.paid_count??0;show("credit-installment-form",true);}
   function openBill(b){render();reset("credit-bill-form");$c("credit-bill-id").value=b?.id||"";$c("credit-bill-card").value=b?.card_id||"";$c("credit-bill-month").value=b?.bill_month||monthKey(new Date());$c("credit-bill-amount").value=b?.bill_amount??"";$c("credit-bill-due").value=b?.due_date||"";$c("credit-bill-paid").value=b?.paid_amount??0;$c("credit-bill-note").value=b?.note||"";show("credit-bill-form",true);}
-  async function saveBank(e){e.preventDefault();const id=$c("credit-bank-id").value;const row={bank_name:$c("credit-bank-name").value.trim(),credit_limit:Number($c("credit-bank-limit").value),used_amount:0};if(row.credit_limit<0)return alert("額度不可為負數");await withSave(async()=>{await saveRow(TABLES.banks,row,id);const target=data.banks.find(x=>x.id===id);if(target)await snapshot({...target,...row,id});else{await loadAll();const created=data.banks.find(x=>x.bank_name===row.bank_name);if(created)await snapshot({...created,...row});}});show("credit-bank-form",false);}
+  async function saveBank(e){e.preventDefault();const id=$c("credit-bank-id").value;const row={bank_name:$c("credit-bank-name").value.trim(),credit_limit:Number($c("credit-bank-limit").value),used_amount:0};if(row.credit_limit<0)return alert("額度不可為負數");if(data.banks.some(x=>x.id!==id&&x.bank_name.trim().toLocaleLowerCase()===row.bank_name.toLocaleLowerCase()))return alert("此銀行額度已存在，請編輯既有紀錄，避免重複新增。");await withSave(async()=>{await saveRow(TABLES.banks,row,id);const target=data.banks.find(x=>x.id===id);if(target)await snapshot({...target,...row,id});else{await loadAll();const created=data.banks.find(x=>x.bank_name===row.bank_name);if(created)await snapshot({...created,...row});}});show("credit-bank-form",false);}
   async function saveCard(e){e.preventDefault();const id=$c("credit-card-id").value;const row={bank_id:$c("credit-card-bank").value,card_name:$c("credit-card-name").value.trim(),last4:$c("credit-card-last4").value,closing_day:Number($c("credit-card-close-day").value),due_day:Number($c("credit-card-due-day").value),note:$c("credit-card-note").value.trim()};if(!row.bank_id)return alert("請選擇銀行");await withSave(()=>saveRow(TABLES.cards,row,id));show("credit-card-form",false);}
   async function saveInst(e){e.preventDefault();const id=$c("credit-installment-id").value;const row={card_id:$c("credit-installment-card").value,item_name:$c("credit-installment-title").value.trim(),total_amount:Number($c("credit-installment-amount").value),installment_count:Number($c("credit-installment-count").value),start_month:$c("credit-installment-start").value,paid_count:Number($c("credit-installment-paid").value)};if(!row.card_id||row.paid_count>row.installment_count)return alert("請確認卡片及分期期數");await withSave(()=>saveRow(TABLES.installments,row,id));show("credit-installment-form",false);}
   async function saveBill(e){e.preventDefault();const id=$c("credit-bill-id").value;const row={card_id:$c("credit-bill-card").value,bill_month:$c("credit-bill-month").value,bill_amount:Number($c("credit-bill-amount").value),due_date:$c("credit-bill-due").value,paid_amount:Number($c("credit-bill-paid").value),note:$c("credit-bill-note").value.trim()};if(!row.card_id||!row.bill_month||!row.due_date||row.paid_amount>row.bill_amount)return alert("請確認帳單資料及繳款金額");await withSave(()=>saveRow(TABLES.bills,row,id));show("credit-bill-form",false);}
@@ -3016,10 +3127,10 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     document.addEventListener("click",async e=>{const t=e.target.closest("[data-credit-edit-bank],[data-credit-delete-bank],[data-credit-edit-card],[data-credit-delete-card],[data-credit-edit-installment],[data-credit-delete-installment],[data-credit-edit-bill],[data-credit-delete-bill],[data-credit-pay-bill],[data-credit-dismiss-reminder]");if(!t)return;try{
       if(t.dataset.creditDismissReminder){await request(TABLES.reminders,"on_conflict=owner_id,reminder_key",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({owner_id:supabaseSession.user.id,reminder_key:t.dataset.creditDismissReminder})});await loadAll();}
       else if(t.dataset.creditEditBank)openBank(bankById(t.dataset.creditEditBank));else if(t.dataset.creditEditCard)openCard(cardById(t.dataset.creditEditCard));else if(t.dataset.creditEditInstallment)openInst(data.installments.find(x=>x.id===t.dataset.creditEditInstallment));else if(t.dataset.creditEditBill)openBill(data.bills.find(x=>x.id===t.dataset.creditEditBill));else if(t.dataset.creditPayBill)await payBill(t.dataset.creditPayBill);
-      else if(t.dataset.creditDeleteBank){const id=t.dataset.creditDeleteBank;if(bankCards(id).length)return alert("此銀行仍有信用卡，請先移轉或刪除信用卡");if(confirm("確定刪除此銀行？"))await withSave(()=>deleteRow(TABLES.banks,id));}
-      else if(t.dataset.creditDeleteCard){const id=t.dataset.creditDeleteCard;if(data.installments.some(x=>x.card_id===id)||data.bills.some(x=>x.card_id===id))return alert("此卡仍有帳單或分期紀錄，請先處理關聯資料");if(confirm("確定刪除此信用卡？"))await withSave(()=>deleteRow(TABLES.cards,id));}
-      else if(t.dataset.creditDeleteInstallment&&confirm("確定刪除此筆分期？"))await withSave(()=>deleteRow(TABLES.installments,t.dataset.creditDeleteInstallment));
-      else if(t.dataset.creditDeleteBill&&confirm("確定刪除此帳單？"))await withSave(()=>deleteRow(TABLES.bills,t.dataset.creditDeleteBill));
+      else if(t.dataset.creditDeleteBank){const id=t.dataset.creditDeleteBank;if(bankCards(id).length)return alert("此銀行仍有信用卡，請先移轉或刪除信用卡");if(confirm(`確定刪除銀行額度「${bankById(id)?.bank_name||id}」？`))await withSave(()=>deleteRow(TABLES.banks,id));}
+      else if(t.dataset.creditDeleteCard){const id=t.dataset.creditDeleteCard;if(data.installments.some(x=>x.card_id===id)||data.bills.some(x=>x.card_id===id))return alert("此卡仍有帳單或分期紀錄，請先處理關聯資料");if(confirm(`確定刪除信用卡「${bankById(cardById(id)?.bank_id)?.bank_name||""} ${cardById(id)?.card_name||id}」？`))await withSave(()=>deleteRow(TABLES.cards,id));}
+      else if(t.dataset.creditDeleteInstallment){const x=data.installments.find(v=>v.id===t.dataset.creditDeleteInstallment);if(confirm(`確定刪除分期「${x?.item_name||t.dataset.creditDeleteInstallment}」？`))await withSave(()=>deleteRow(TABLES.installments,t.dataset.creditDeleteInstallment));}
+      else if(t.dataset.creditDeleteBill){const b=data.bills.find(v=>v.id===t.dataset.creditDeleteBill);const c=cardById(b?.card_id);if(confirm(`確定刪除帳單「${fmtMonth(b?.bill_month)} ${bankById(c?.bank_id)?.bank_name||""} ${c?.card_name||""}」？`))await withSave(()=>deleteRow(TABLES.bills,t.dataset.creditDeleteBill));}
     }catch(err){alert(err.message||"操作失敗");}});
   }
   const syncNav=()=>{const nav=$c("credit-stats-nav");if(nav)nav.hidden=!admin();const bar=document.querySelector(".bottom-app-nav");if(bar)bar.classList.toggle("has-credit-card-nav",!!admin());};

@@ -151,6 +151,7 @@ function rowToPayment(row) {
     image: publicStorageUrl(row.qr_image_path),
     qrPath: row.qr_image_path || "",
     hasQr: Boolean(row.qr_image_path),
+    holderName: row.holder_name || row.account_holder || row.payee_name || "",
     hidden: !row.is_visible,
     sortOrder: row.sort_order || 0
   };
@@ -291,6 +292,13 @@ function maskAccount(value) {
   return `${"•".repeat(Math.min(8, text.length - 4))}${text.slice(-4)}`;
 }
 function displayAccount(value) { return sensitiveRevealed ? String(value || "") : maskAccount(value); }
+function maskHolderName(value) {
+  const chars = [...String(value || "").trim()];
+  if (!chars.length) return "";
+  if (chars.length === 1) return chars[0];
+  if (chars.length === 2) return `${chars[0]}○`;
+  return `${chars[0]}${"○".repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+}
 let personalData = loadPersonalData();
 
 function loadPersonalData() {
@@ -497,6 +505,7 @@ function makeBankCard(bank) {
     createEl("span", { class: "code" }, `Bank code ${bank.code}`),
     createEl("span", { class: "muted" }, "Account number")
   );
+  if (bank.holderName) meta.appendChild(createEl("span", { class: "holder-name" }, `戶名 ${maskHolderName(bank.holderName)}`));
   const acc = createEl("pre", { class: "address" }, bank.account);
 
   const actions = createEl("div", { class: "card-actions" });
@@ -548,7 +557,7 @@ function makeEwalletCard(ew) {
     createEl("h4", { class: "card-name" }, ew.name),
     makeFavoriteButton(paymentId, ew.name)
   );
-  const desc = createEl("p", { class: "muted" }, "Tap QR to view full size");
+  const desc = createEl("p", { class: "muted" }, ew.holderName ? `戶名 ${maskHolderName(ew.holderName)} · Tap QR to view full size` : "Tap QR to view full size");
 
   const actions = createEl("div", { class: "card-actions" });
   actions.appendChild(createEl("button", {
@@ -627,7 +636,24 @@ function applySearch() {
   });
   favoritesSection.hidden = ![...favoritesGrid.children].some(card => !card.hidden);
   searchEmpty.hidden = !query || visiblePayments > 0;
+  const resultCount = document.getElementById("search-result-count");
+  if (resultCount) {
+    resultCount.hidden = !query;
+    resultCount.textContent = query ? `找到 ${visiblePayments} 種付款方式` : "";
+  }
 }
+
+function scrollToPaymentSection(id) {
+  const target = document.getElementById(id);
+  if (!target || target.hidden) {
+    showToast(id === "favorites-section" ? "尚無收藏項目，先點卡片上的星號加入收藏" : "此區塊目前沒有可顯示的付款方式");
+    return;
+  }
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+document.querySelectorAll("[data-scroll-target]").forEach(button => {
+  button.addEventListener("click", () => scrollToPaymentSection(button.dataset.scrollTarget));
+});
 
 function toggleFavorite(paymentId) {
   if (favorites.has(paymentId)) favorites.delete(paymentId);
@@ -1445,7 +1471,9 @@ function openTool(name) {
   document.querySelector(".sections").hidden=true;
   document.querySelector(".search-panel").hidden=true;
   document.getElementById("search-empty").hidden=true;
-  document.getElementById(`${name}-tool`).scrollIntoView({behavior:"smooth",block:"start"});
+  const searchCount=document.getElementById("search-result-count"); if(searchCount)searchCount.hidden=true;
+  const steps=document.querySelector(".payment-steps"); if(steps)steps.hidden=true;
+  window.scrollTo({top:0,behavior:"auto"});
 }
 function closeTools() {
   const homeOverview = document.querySelector(".overview-strip");
@@ -1456,7 +1484,10 @@ function closeTools() {
   document.querySelectorAll(".tool-panel").forEach(el=>el.hidden=true);
   document.querySelector(".sections").hidden=false;
   document.querySelector(".search-panel").hidden=false;
+  const steps=document.querySelector(".payment-steps"); if(steps)steps.hidden=false;
+  if (typeof applySearch === "function") applySearch();
   setActiveAppNav("home");
+  window.scrollTo({top:0,behavior:"auto"});
 }
 document.querySelectorAll("[data-nav-page]").forEach(button=>button.addEventListener("click",()=>{
   const page=button.dataset.navPage;
@@ -2485,7 +2516,16 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
       const right=make("div","subscription-upcoming-side");
       right.append(make("strong","",formatMoney(row.amount,row.currency||"TWD")),
         make("small",days<0?"subscription-overdue":days===0?"subscription-today":"",days<0?"逾期 "+Math.abs(days)+" 天":days===0?"今天扣款":"還有 "+days+" 天"));
-      card.append(left,right);target.appendChild(card);
+      const actions=make("div","subscription-upcoming-actions");
+      if(days<=0){
+        const advance=make("button","btn","標記已扣款");advance.type="button";
+        advance.dataset.subUpcomingAction="advance";advance.dataset.subId=row.id;
+        actions.appendChild(advance);
+      }
+      const edit=make("button","btn btn-secondary","編輯");edit.type="button";
+      edit.dataset.subUpcomingAction="edit";edit.dataset.subId=row.id;
+      actions.appendChild(edit);
+      card.append(left,right,actions);target.appendChild(card);
     });
   }
 
@@ -2643,6 +2683,32 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     finally{const button=node("subscription-save");if(button){button.disabled=false;button.textContent="儲存訂閱";}}
   }
 
+  const cycleMonths = row => row.billing_cycle==="quarterly" ? 3
+    : row.billing_cycle==="yearly" ? 12
+    : row.billing_cycle==="custom" ? Math.max(1,Math.min(120,Number(row.custom_interval_months)||1))
+    : 1;
+  const addMonthsClamped = (value, months) => {
+    const date=parseDate(value); if(!date)return null;
+    const day=date.getDate();
+    const target=new Date(date.getFullYear(),date.getMonth()+months,1);
+    const lastDay=new Date(target.getFullYear(),target.getMonth()+1,0).getDate();
+    target.setDate(Math.min(day,lastDay));
+    const pad=n=>String(n).padStart(2,"0");
+    return target.getFullYear()+"-"+pad(target.getMonth()+1)+"-"+pad(target.getDate());
+  };
+  async function markCharged(row) {
+    requireAdmin();
+    const next=addMonthsClamped(row.next_charge_on,cycleMonths(row));
+    if(!next)throw new Error("下次扣款日期格式不正確，請先編輯訂閱資料。");
+    if(!confirm("確定將「"+row.service_name+"」標記為已扣款？\n下次扣款日將由 "+dateLabel(row.next_charge_on)+" 推進為 "+dateLabel(next)+"（一個"+cycleLabel(row)+"週期）。"))return;
+    await sbRequest("/rest/v1/"+TABLE+"?id=eq."+encodeURIComponent(row.id),{
+      method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
+      body:JSON.stringify({next_charge_on:next,updated_at:new Date().toISOString()})
+    },true);
+    const reloaded=await loadItems();
+    showToast(reloaded?"已標記扣款，下次扣款日更新為 "+dateLabel(next)+"。":"已送出更新，但重新讀取失敗，請重新整理確認，不要重複標記。");
+  }
+
   async function updateStatus(row,next) {
     requireAdmin();
     await sbRequest("/rest/v1/"+TABLE+"?id=eq."+encodeURIComponent(row.id),{
@@ -2682,6 +2748,17 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
       if(action==="cancel"){if(confirm("確定將「"+row.service_name+"」標記為已取消訂閱？"))await updateStatus(row,"cancelled");}
       if(action==="delete")await deleteItem(row);
     }catch(error){showToast(error.message||"操作失敗。");}
+  });
+  node("subscription-upcoming-list")?.addEventListener("click",async event=>{
+    const button=event.target.closest("[data-sub-upcoming-action]");
+    if(!button)return;
+    const row=items.find(item=>String(item.id)===button.dataset.subId);
+    if(!row)return;
+    try{
+      if(button.dataset.subUpcomingAction==="edit")openForm(row);
+      if(button.dataset.subUpcomingAction==="advance"){button.disabled=true;await markCharged(row);}
+    }catch(error){showToast(error.message||"操作失敗。");}
+    finally{button.disabled=false;}
   });
   node("subscription-refresh")?.addEventListener("click",loadItems);
 
@@ -3015,6 +3092,21 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
 
 
 /* PAYMENT_HUB_CREDIT_CARD_STATS_V2 - Supabase cloud edition */
+function billDueDays(dueDate, today = new Date()) {
+  if (!dueDate) return null;
+  const due = new Date(`${String(dueDate).slice(0,10)}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return null;
+  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due - base) / 86400000);
+}
+function sortBillsByDue(bills, remainingOf) {
+  return [...bills].sort((a, b) => {
+    const aPaid = remainingOf(a) <= 0, bPaid = remainingOf(b) <= 0;
+    if (aPaid !== bPaid) return aPaid ? 1 : -1;
+    const aDue = String(a.due_date || "9999-12-31"), bDue = String(b.due_date || "9999-12-31");
+    return aPaid ? bDue.localeCompare(aDue) : aDue.localeCompare(bDue);
+  });
+}
 (() => {
   "use strict";
   const $c = id => document.getElementById(id);
@@ -3088,7 +3180,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
       if(days<0)out.push({key:`bill-late-${b.id}`,title:`帳單已逾期：${label}`,detail:`尚未繳清 ${money(left)}，到期日 ${fmtDate(b.due_date)}`,level:"danger",bill:b});
       else if(days<=3)out.push({key:`bill-due-${b.id}`,title:`帳單即將到期：${label}`,detail:`尚未繳清 ${money(left)}，${days===0?"今天到期":`${days} 天後到期`}`,level:"warning",bill:b});
     }
-    for(const b of data.banks){const used=bankUsedAmount(b),rate=Number(b.credit_limit)>0?used/Number(b.credit_limit)*100:0;if(rate>=80)out.push({key:`limit-${b.id}-${monthKey(now)}`,title:`${b.bank_name}額度使用率偏高`,detail:`目前 ${rate.toFixed(1)}%，已使用 ${money(used)}`,level:rate>=90?"danger":"warning"});}
+    for(const b of data.banks){const used=bankUsedAmount(b),rate=Number(b.credit_limit)>0?used/Number(b.credit_limit)*100:0;if(rate>=80)out.push({key:`limit-${b.id}-${monthKey(now)}`,title:`${b.bank_name}未繳帳單占用率偏高`,detail:`目前 ${rate.toFixed(1)}%，未繳帳單占用 ${money(used)}（不含分期與未出帳）`,level:rate>=90?"danger":"warning"});}
     for(const x of data.installments){if(remainCount(x)===1)out.push({key:`inst-${x.id}`,title:`分期即將結束：${x.item_name}`,detail:`剩餘最後 1 期，預計 ${fmtMonth(endMonth(x))} 結束`,level:"info"});}
     return out;
   }
@@ -3097,14 +3189,14 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
   function render() {
     const totalLimit=data.banks.reduce((s,b)=>s+Number(b.credit_limit||0),0), totalUsed=data.banks.reduce((s,b)=>s+bankUsedAmount(b),0), rate=totalLimit?totalUsed/totalLimit*100:0;
     const ym=monthKey(new Date()); const monthBills=data.bills.filter(b=>b.bill_month===ym); const billTotal=monthBills.reduce((s,b)=>s+Number(b.bill_amount||0),0); const billLeft=monthBills.reduce((s,b)=>s+billRemaining(b),0); const instTotal=data.installments.reduce((s,x)=>s+(remainCount(x)?installmentPer(x):0),0);
-    if($c("credit-stats-summary"))$c("credit-stats-summary").innerHTML=`<article class="credit-stat-tile"><span>信用卡總額度</span><strong>${money(totalLimit)}</strong><small>${data.banks.length} 家銀行</small></article><article class="credit-stat-tile"><span>未繳信用卡帳單占用額度</span><strong>${money(totalUsed)}</strong><small>依每月帳單未繳餘額自動加總，分期不計入</small></article><article class="credit-stat-tile"><span>額度使用率</span><strong>${rate.toFixed(1)}%</strong><div class="credit-progress"><i style="width:${Math.min(100,rate)}%"></i></div><small>${rate>=90?"額度非常緊繃":rate>=80?"使用率偏高":"額度使用狀況"}</small></article><article class="credit-stat-tile"><span>本月未繳帳單</span><strong>${money(billLeft)}</strong><small>本月帳單 ${money(billTotal)}</small></article><article class="credit-stat-tile"><span>本月分期應繳估算</span><strong>${money(instTotal)}</strong><small>進行中分期</small></article>`;
-    const bankList=$c("credit-bank-list"); if(bankList)bankList.innerHTML=data.banks.length?data.banks.map(b=>{const used=bankUsedAmount(b),r=Number(b.credit_limit)?used/Number(b.credit_limit)*100:0;return `<article class="credit-bank-row"><div class="credit-bank-top"><div><h4>${esc(b.bank_name)}</h4><small>共用額度 · ${bankCards(b.id).length} 張卡</small></div><div class="credit-actions"><button data-credit-edit-bank="${b.id}">編輯</button><button data-credit-delete-bank="${b.id}">刪除</button></div></div><div class="credit-bank-numbers"><span>總額度 <b>${money(b.credit_limit)}</b></span><span>未繳帳單 <b>${money(used)}</b></span><span>已使用 <b>${money(used)}</b></span><span>剩餘 <b>${money(Number(b.credit_limit)-used)}</b></span><b>${r.toFixed(1)}%</b></div><div class="credit-progress"><i style="width:${Math.min(100,r)}%"></i></div></article>`}).join(""):'<p class="muted">尚未新增銀行額度。</p>';
+    if($c("credit-stats-summary"))$c("credit-stats-summary").innerHTML=`<article class="credit-stat-tile"><span>信用卡總額度</span><strong>${money(totalLimit)}</strong><small>${data.banks.length} 家銀行</small></article><article class="credit-stat-tile"><span>未繳帳單占用額度</span><strong>${money(totalUsed)}</strong><small>所有未繳帳單餘額合計（含本月未繳 ${money(billLeft)}）；分期與未出帳不計入</small></article><article class="credit-stat-tile"><span>未繳帳單占用率</span><strong>${rate.toFixed(1)}%</strong><div class="credit-progress"><i style="width:${Math.min(100,rate)}%"></i></div><small>未繳帳單占用額度 ÷ 總額度，不含分期與未出帳${rate>=90?"；額度非常緊繃":rate>=80?"；占用率偏高":""}</small></article><article class="credit-stat-tile"><span>本月分期應繳估算</span><strong>${money(instTotal)}</strong><small>進行中分期</small></article>`;
+    const bankList=$c("credit-bank-list"); if(bankList)bankList.innerHTML=data.banks.length?data.banks.map(b=>{const used=bankUsedAmount(b),r=Number(b.credit_limit)?used/Number(b.credit_limit)*100:0;return `<article class="credit-bank-row"><div class="credit-bank-top"><div><h4>${esc(b.bank_name)}</h4><small>共用額度 · ${bankCards(b.id).length} 張卡</small></div><div class="credit-actions"><button data-credit-edit-bank="${b.id}">編輯</button><button class="btn-danger" data-credit-delete-bank="${b.id}">刪除</button></div></div><div class="credit-bank-numbers"><span>總額度 <b>${money(b.credit_limit)}</b></span><span>未繳帳單占用 <b>${money(used)}</b></span><span>剩餘 <b>${money(Number(b.credit_limit)-used)}</b></span><b>${r.toFixed(1)}%</b></div><div class="credit-progress"><i style="width:${Math.min(100,r)}%"></i></div></article>`}).join(""):'<p class="muted">尚未新增銀行額度。</p>';
     const fillSelect=(id,rows,label)=>{const el=$c(id);if(!el)return;const old=el.value;el.innerHTML='<option value="">請選擇</option>'+rows.map(x=>`<option value="${x.id}">${esc(label(x))}</option>`).join("");if(rows.some(x=>x.id===old))el.value=old;};
     fillSelect("credit-card-bank",data.banks,b=>b.bank_name);fillSelect("credit-installment-card",data.cards,c=>`${bankById(c.bank_id)?.bank_name||""} · ${c.card_name} · ${c.last4}`);fillSelect("credit-bill-card",data.cards,c=>`${bankById(c.bank_id)?.bank_name||""} · ${c.card_name} · ${c.last4}`);
-    const cardList=$c("credit-card-list");if(cardList)cardList.innerHTML=data.cards.length?data.cards.map(c=>`<article class="credit-card-row"><div><h4>${esc(bankById(c.bank_id)?.bank_name||"未指定銀行")} · ${esc(c.card_name)}</h4><p>末四碼 •••• ${esc(c.last4)}　結帳日 ${c.closing_day} 日　繳款日 ${c.due_day} 日</p>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 資料不完整：${esc(cardIncompleteReasons(c).join("、"))}。帳單仍會計入額度使用率，但不會推算下一次繳款日或觸發繳款提醒，請補齊後再確認。</span>`:`<small>下一次繳款日：約 ${nextDue(Number(c.due_day))}</small>`}${c.note?`<small>${esc(c.note)}</small>`:""}</div><div class="credit-actions"><button data-credit-edit-card="${c.id}">編輯</button><button data-credit-delete-card="${c.id}">刪除</button></div></article>`).join(""):'<p class="muted">尚未新增信用卡。</p>';
-    const instList=$c("credit-installment-list");if(instList)instList.innerHTML=data.installments.length?data.installments.map(x=>{const c=cardById(x.card_id);return `<article class="credit-installment-row"><div class="credit-installment-head"><div><h4>${esc(x.item_name)}</h4><small>${esc(c?.card_name||"卡片已刪除")} · ${fmtMonth(x.start_month)}</small></div><span class="credit-status ${remainCount(x)?"is-active":"is-done"}">${remainCount(x)?"分期中":"已完成"}</span></div><div class="credit-installment-data"><span>總額 <b>${money(x.total_amount)}</b></span><span>每期約 <b>${money(installmentPer(x))}</b></span><span>進度 <b>${x.paid_count}/${x.installment_count} 期</b></span><span>剩餘 <b>${money(remainAmount(x))}</b></span><span>預計到期 <b>${fmtMonth(endMonth(x))}</b></span></div><div class="credit-progress"><i style="width:${Math.min(100,Number(x.paid_count)/Number(x.installment_count)*100)}%"></i></div><div class="credit-actions"><button data-credit-edit-installment="${x.id}">編輯</button><button data-credit-delete-installment="${x.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未新增分期紀錄。</p>';
-    const billList=$c("credit-bill-list");if(billList){const rows=[...data.bills].sort((a,b)=>b.bill_month.localeCompare(a.bill_month));billList.innerHTML=rows.length?rows.map(b=>{const c=cardById(b.card_id),left=billRemaining(b);return `<article class="credit-bill-row"><div class="credit-bill-head"><div><h4>${fmtMonth(b.bill_month)}｜${esc(bankById(c?.bank_id)?.bank_name||"")} ${esc(c?.card_name||"信用卡")}</h4><small>繳款期限：${fmtDate(b.due_date)}</small></div><span class="credit-status ${left===0?"is-done":new Date(b.due_date+"T23:59:59")<new Date()?"is-overdue":"is-active"}">${left===0?"已繳清":left<Number(b.bill_amount)?"部分繳款":"未繳"}</span></div><div class="credit-installment-data"><span>帳單金額 <b>${money(b.bill_amount)}</b></span><span>已繳 <b>${money(b.paid_amount)}</b></span><span>尚欠 <b>${money(left)}</b></span></div>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 對應信用卡資料不完整，此帳單保留並計入使用率，但不觸發繳款提醒。</span>`:""}${b.note?`<small>${esc(b.note)}</small>`:""}<div class="credit-actions"><button data-credit-pay-bill="${b.id}">登記繳款</button><button data-credit-edit-bill="${b.id}">編輯</button><button data-credit-delete-bill="${b.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未建立每月帳單。</p>';}
-    const hist=$c("credit-history");if(hist){const rows=[...data.snapshots].sort((a,b)=>b.snapshot_month.localeCompare(a.snapshot_month)).slice(0,24);hist.innerHTML=rows.length?`<div class="credit-history-table"><div class="credit-history-head"><span>月份</span><span>銀行</span><span>已使用</span><span>使用率</span></div>${rows.map(s=>{const r=Number(s.credit_limit)?Number(s.used_amount)/Number(s.credit_limit)*100:0;return `<div class="credit-history-row"><span>${fmtMonth(s.snapshot_month)}</span><span>${esc(bankById(s.bank_id)?.bank_name||"已刪除銀行")}</span><span>${money(s.used_amount)}</span><span>${r.toFixed(1)}%</span></div>`}).join("")}</div>`:'<p class="muted">尚無額度歷史紀錄。</p>';}
+    const cardList=$c("credit-card-list");if(cardList)cardList.innerHTML=data.cards.length?data.cards.map(c=>`<article class="credit-card-row"><div><h4>${esc(bankById(c.bank_id)?.bank_name||"未指定銀行")} · ${esc(c.card_name)}</h4><p>末四碼 •••• ${esc(c.last4)}　結帳日 ${c.closing_day} 日　繳款日 ${c.due_day} 日</p>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 資料不完整：${esc(cardIncompleteReasons(c).join("、"))}。帳單仍會計入未繳帳單占用率，但不會推算下一次繳款日或觸發繳款提醒，請補齊後再確認。</span>`:`<small>下一次繳款日：約 ${nextDue(Number(c.due_day))}</small>`}${c.note?`<small>${esc(c.note)}</small>`:""}</div><div class="credit-actions"><button data-credit-edit-card="${c.id}">編輯</button><button class="btn-danger" data-credit-delete-card="${c.id}">刪除</button></div></article>`).join(""):'<p class="muted">尚未新增信用卡。</p>';
+    const instList=$c("credit-installment-list");if(instList)instList.innerHTML=data.installments.length?data.installments.map(x=>{const c=cardById(x.card_id);return `<article class="credit-installment-row"><div class="credit-installment-head"><div><h4>${esc(x.item_name)}</h4><small>${esc(c?.card_name||"卡片已刪除")} · ${fmtMonth(x.start_month)}</small></div><span class="credit-status ${remainCount(x)?"is-active":"is-done"}">${remainCount(x)?"分期中":"已完成"}</span></div><div class="credit-installment-data"><span>總額 <b>${money(x.total_amount)}</b></span><span>每期約 <b>${money(installmentPer(x))}</b></span><span>進度 <b>${x.paid_count}/${x.installment_count} 期</b></span><span>剩餘 <b>${money(remainAmount(x))}</b></span><span>預計到期 <b>${fmtMonth(endMonth(x))}</b></span></div><div class="credit-progress"><i style="width:${Math.min(100,Number(x.paid_count)/Number(x.installment_count)*100)}%"></i></div><div class="credit-actions"><button data-credit-edit-installment="${x.id}">編輯</button><button class="btn-danger" data-credit-delete-installment="${x.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未新增分期紀錄。</p>';
+    const billList=$c("credit-bill-list");if(billList){const rows=sortBillsByDue(data.bills,billRemaining);billList.innerHTML=rows.length?rows.map(b=>{const c=cardById(b.card_id),left=billRemaining(b),days=billDueDays(b.due_date);const dueText=left===0?"已繳清":days===null?"未繳":days<0?`逾期 ${Math.abs(days)} 天`:days===0?"今天到期":`還剩 ${days} 天`;const dueClass=left===0?"is-done":days!==null&&days<0?"is-overdue":days!==null&&days<=3?"is-due-soon":"is-active";return `<article class="credit-bill-row"><div class="credit-bill-head"><div><h4>${fmtMonth(b.bill_month)}｜${esc(bankById(c?.bank_id)?.bank_name||"")} ${esc(c?.card_name||"信用卡")}</h4><small>繳款期限：${fmtDate(b.due_date)}${left>0&&left<Number(b.bill_amount)?" · 部分繳款":""}</small></div><span class="credit-status ${dueClass}">${dueText}</span></div><div class="credit-installment-data"><span>帳單金額 <b>${money(b.bill_amount)}</b></span><span>已繳 <b>${money(b.paid_amount)}</b></span><span>尚欠 <b>${money(left)}</b></span></div>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 對應信用卡資料不完整，此帳單保留並計入未繳帳單占用率，但不觸發繳款提醒。</span>`:""}${b.note?`<small>${esc(b.note)}</small>`:""}<div class="credit-actions"><button data-credit-pay-bill="${b.id}">登記繳款</button><button data-credit-edit-bill="${b.id}">編輯</button><button class="btn-danger" data-credit-delete-bill="${b.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未建立每月帳單。</p>';}
+    const hist=$c("credit-history");if(hist){const rows=[...data.snapshots].sort((a,b)=>b.snapshot_month.localeCompare(a.snapshot_month)).slice(0,24);hist.innerHTML=rows.length?`<div class="credit-history-table"><div class="credit-history-head"><span>月份</span><span>銀行</span><span>未繳占用</span><span>占用率</span></div>${rows.map(s=>{const r=Number(s.credit_limit)?Number(s.used_amount)/Number(s.credit_limit)*100:0;return `<div class="credit-history-row"><span>${fmtMonth(s.snapshot_month)}</span><span>${esc(bankById(s.bank_id)?.bank_name||"已刪除銀行")}</span><span>${money(s.used_amount)}</span><span>${r.toFixed(1)}%</span></div>`}).join("")}</div>`:'<p class="muted">尚無額度歷史紀錄。</p>';}
     const rs=reminders();const rem=$c("credit-reminder-list");if(rem){const seen=new Set(data.reminders.map(x=>x.reminder_key));const fresh=rs.filter(x=>!seen.has(x.key));rem.innerHTML=rs.length?rs.map(r=>`<article class="credit-reminder-row ${r.level}"><div><strong>${esc(r.title)}</strong><p>${esc(r.detail)}</p></div><div><span class="credit-status">${r.level==="danger"?"需處理":r.level==="warning"?"提醒":"資訊"}</span><button type="button" data-credit-dismiss-reminder="${esc(r.key)}">已處理</button></div></article>`).join(""):'<p class="muted">目前沒有待處理提醒。</p>';const badge=$c("credit-reminder-count");if(badge)badge.textContent=String(fresh.length);}
   }
   function show(id,v){if($c(id))$c(id).hidden=!v;} function reset(id){$c(id)?.reset();const h=$c(id)?.querySelector('input[type="hidden"]');if(h)h.value="";}

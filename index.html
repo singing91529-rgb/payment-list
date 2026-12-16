@@ -29,9 +29,9 @@
 
   <main>
     <section class="overview-strip container" aria-label="Payment overview">
-      <div class="overview-card"><span>銀行帳戶</span><strong data-count="bank-count">0</strong><small>Bank accounts</small></div>
-      <div class="overview-card"><span>電子支付</span><strong data-count="wallet-count">0</strong><small>E-wallets</small></div>
-      <div class="overview-card"><span>收藏項目</span><strong data-count="favorite-count">0</strong><small>Favorites</small></div>
+      <button class="overview-card" type="button" data-scroll-target="banks-section" aria-label="前往銀行帳戶區塊"><span>銀行帳戶</span><strong data-count="bank-count">0</strong><small>Bank accounts</small></button>
+      <button class="overview-card" type="button" data-scroll-target="ewallet-section" aria-label="前往電子支付區塊"><span>電子支付</span><strong data-count="wallet-count">0</strong><small>E-wallets</small></button>
+      <button class="overview-card" type="button" data-scroll-target="favorites-section" aria-label="前往收藏項目區塊"><span>收藏項目</span><strong data-count="favorite-count">0</strong><small>Favorites</small></button>
     </section>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-inner container">
@@ -40,9 +40,9 @@
           <h2 class="hero-title" id="hero-title">A simpler way to <span>move money.</span></h2>
           <p class="hero-subtitle">Choose the payment method that works for you. Bank transfers, e-wallets, and digital assets—all in one clear, convenient hub.</p>
           <div class="hero-highlights" aria-label="Available payment categories">
-            <span>Bank transfer</span>
-            <span>E-wallet</span>
-            <span>Digital assets</span>
+            <button type="button" data-scroll-target="banks-section">Bank transfer</button>
+            <button type="button" data-scroll-target="ewallet-section">E-wallet</button>
+            <button type="button" data-scroll-target="usdt-section">Digital assets</button>
           </div>
         </div>
 
@@ -93,7 +93,17 @@
         <button id="clear-search" class="search-clear" type="button" aria-label="Clear search" hidden>×</button>
       </div>
     </section>
+    <p id="search-result-count" class="search-result-count container" role="status" aria-live="polite" hidden></p>
     <p id="search-empty" class="search-empty container" role="status" hidden>No payment methods found. Try another name, bank code, or account number.</p>
+
+    <section class="payment-steps container" aria-label="付款步驟">
+      <ol>
+        <li><strong>1</strong><span>選擇付款方式</span></li>
+        <li><strong>2</strong><span>複製帳號或掃描 QR</span></li>
+        <li><strong>3</strong><span>確認金額後轉帳</span></li>
+        <li><strong>4</strong><span>截圖通知收款人</span></li>
+      </ol>
+    </section>
 
 
 
@@ -474,19 +484,19 @@
       </div>
 
       <!-- Bank Transfer -->
-      <div class="section-block">
+      <div class="section-block" id="banks-section">
         <h3 class="section-title">🏦 Bank Transfer</h3>
         <div id="banks-grid" class="grid cards-grid"></div>
       </div>
 
       <!-- E-Wallet -->
-      <div class="section-block">
+      <div class="section-block" id="ewallet-section">
         <h3 class="section-title">📱 E-Wallet</h3>
         <div id="ewallet-grid" class="grid cards-grid"></div>
       </div>
 
       <!-- USDT -->
-      <div class="section-block">
+      <div class="section-block" id="usdt-section">
         <h3 class="section-title">💰 USDT (TRC20)</h3>
         <div class="usdt-card card glass payment-card" data-payment-id="usdt:trc20" data-search="USDT TRC20 Wallet Address TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2">
           <div class="card-media">

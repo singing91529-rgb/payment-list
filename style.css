@@ -822,7 +822,7 @@ a { color: inherit; text-decoration: none; }
   --bg-02:#e6edf8;
   --panel:rgba(255,255,255,.72);
   --glass:rgba(255,255,255,.78);
-  --muted:#64748b;
+  --muted:#4b5d78;
   --text:#172033;
   --shadow:0 12px 30px rgba(37,57,91,.12);
 }
@@ -1660,3 +1660,115 @@ main{padding-bottom:20px}
 /* Credit statistics cloud edition */
 .credit-cloud-toolbar{max-width:1120px;margin:12px auto;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted,#777);font-size:13px}.credit-cloud-toolbar #credit-cloud-status.is-error{color:#c0392b}.credit-bill-row,.credit-reminder-row{padding:16px;border:1px solid var(--border,#ddd);border-radius:14px;margin:10px 0;background:var(--card-bg,transparent)}.credit-bill-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.credit-bill-head h4{margin:0 0 5px}.credit-bill-row small,.credit-reminder-row p{display:block;color:var(--muted,#777);margin:5px 0}.credit-reminder-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.credit-reminder-row.danger{border-left:4px solid #dc4444}.credit-reminder-row.warning{border-left:4px solid #e6a23c}.credit-reminder-row.info{border-left:4px solid #5489ce}.credit-reminder-count{display:inline-flex;min-width:28px;height:28px;align-items:center;justify-content:center;border-radius:50%;background:var(--accent,#345);color:white;font-weight:700}.credit-status.is-overdue{background:#fee2e2;color:#b91c1c}.credit-status{display:inline-flex;white-space:nowrap}.credit-private-note{color:var(--muted,#777);font-size:12px}.bottom-app-nav.has-credit-card-nav{grid-template-columns:repeat(8,minmax(0,1fr));width:min(98vw,850px)}
 @media(max-width:700px){.credit-cloud-toolbar{align-items:flex-start;flex-direction:column}.credit-cloud-toolbar button{width:100%}.credit-reminder-row{flex-direction:column}.credit-bill-head{flex-direction:column}.bottom-app-nav.has-credit-card-nav{width:calc(100% - 6px)}}
+
+
+/* ---------- Batch 2 (P1): overlap, first screen, contrast ---------- */
+:root{
+  --bottom-nav-clearance:calc(112px + env(safe-area-inset-bottom, 0px));
+  --sticky-header-offset:104px;
+}
+@media(min-width:900px){:root{--bottom-nav-clearance:calc(128px + env(safe-area-inset-bottom, 0px))}}
+html,body{height:auto}
+body{padding-bottom:var(--bottom-nav-clearance)}
+main{padding-bottom:8px}
+.site-footer{padding-bottom:28px}
+.tool-panel{padding-bottom:40px}
+.admin-panel{margin-bottom:28px}
+.section-block,.tool-panel,.admin-panel{scroll-margin-top:var(--sticky-header-offset)}
+.toast{bottom:calc(var(--bottom-nav-clearance) + 8px);z-index:1300}
+/* QR modal above bottom nav (z 1000), sized to leave nav clearance */
+.modal{z-index:1200;padding:14px 14px var(--bottom-nav-clearance)}
+.modal-content{max-height:calc(100dvh - var(--bottom-nav-clearance) - 28px);overflow:auto}
+.modal-content img{width:min(72vh,68vw,680px,calc(100dvh - var(--bottom-nav-clearance) - 150px));height:min(72vh,68vw,680px,calc(100dvh - var(--bottom-nav-clearance) - 150px))}
+@media(max-width:480px){
+  .modal-content img{width:min(84vw,calc(100dvh - var(--bottom-nav-clearance) - 150px));height:min(84vw,calc(100dvh - var(--bottom-nav-clearance) - 150px))}
+}
+/* clickable hero tags + overview cards */
+.hero-highlights button{
+  padding:8px 12px;border:1px solid rgba(255,255,255,0.14);border-radius:999px;
+  background:rgba(255,255,255,0.06);color:#e2e9f7;font:inherit;font-size:12px;font-weight:650;cursor:pointer;
+  transition:background 180ms ease,border-color 180ms ease,transform 180ms ease;
+}
+.hero-highlights button:hover{background:rgba(255,255,255,0.13);border-color:rgba(164,184,255,0.4);transform:translateY(-1px)}
+:root[data-theme="light"] .hero-highlights button{
+  background:rgba(255,255,255,0.85);border-color:rgba(70,90,130,0.28);color:#2c3d5c;
+}
+:root[data-theme="light"] .hero-highlights button:hover{background:#fff;border-color:rgba(70,90,130,0.45)}
+:root[data-theme="light"] .hero-eyebrow{color:#3d5173}
+:root[data-theme="light"] .hero-subtitle{color:#43536e}
+button.overview-card{font:inherit;text-align:left;cursor:pointer;color:inherit;width:100%}
+/* smaller first screen */
+.overview-strip{padding-top:14px;gap:10px}
+.overview-card{min-height:72px;padding:11px 15px}
+.overview-card strong{font-size:23px}
+.overview-card span,.overview-card small{font-size:11px}
+.hero{padding:16px 12px 14px}
+.hero-inner{min-height:300px;padding:clamp(22px,3vw,40px)}
+.hero-title{font-size:clamp(36px,4.4vw,56px);margin-bottom:12px}
+.hero-subtitle{font-size:15px;line-height:1.6}
+.hero-eyebrow{margin-bottom:14px}
+.hero-highlights{margin-top:18px}
+.hero-art{min-height:260px}
+@media(max-width:760px){
+  .hero{padding:12px 10px 10px}
+  .hero-inner{padding:16px 20px 22px}
+  .hero-art{min-height:190px;max-width:420px}
+  .hero-title{font-size:clamp(32px,8vw,44px);margin-bottom:10px}
+  .hero-subtitle{font-size:14px}
+  .hero-eyebrow{margin-bottom:10px}
+  .hero-highlights{margin-top:14px}
+  .overview-strip{padding-top:12px}
+  .overview-card{min-height:64px;padding:9px 10px}
+  .overview-card strong{font-size:20px}
+  .overview-card small{font-size:10px}
+}
+@media(max-width:480px){
+  .hero-art{min-height:165px}
+  .visual-payment-card{min-height:150px}
+}
+/* payment steps + search count */
+.payment-steps{padding-top:4px;padding-bottom:0}
+.payment-steps ol{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  margin:0;padding:12px 14px;list-style:none;
+  border:1px solid rgba(151,176,255,.16);border-radius:15px;
+  background:linear-gradient(120deg,rgba(87,126,231,.10),rgba(68,205,211,.06));
+}
+.payment-steps li{display:flex;align-items:center;gap:9px;min-width:0;color:var(--text);font-size:13px;font-weight:650}
+.payment-steps li strong{
+  display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;
+  background:#287fc7;color:#fff;font-size:12px;
+}
+@media(max-width:640px){.payment-steps ol{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px}.payment-steps li{font-size:12px}}
+.search-result-count{margin-top:2px;margin-bottom:0;padding-top:0;padding-bottom:0;color:var(--muted);font-size:13px;text-align:center}
+.holder-name{font-weight:700;color:var(--text)}
+/* small-text contrast */
+.coming-soon small{color:#a7b3c9;font-size:10px}
+:root[data-theme="light"] .coming-soon{color:#43536e}
+:root[data-theme="light"] .coming-soon small{color:#4b5d78}
+:root[data-theme="light"] .search-control input::placeholder{color:#5a6b86}
+:root[data-theme="light"] .admin-footer-link{color:#4b5d78;opacity:.85}
+.history-copy small{font-size:11px}
+.admin-security{color:#aeb9d0}
+:root[data-theme="light"] .admin-security{color:#4b5d78}
+:root[data-theme="light"] .admin-note{color:#4b5d78}
+/* danger buttons readable in both themes */
+.btn-danger{border-color:rgba(255,112,129,.45);background:rgba(210,60,82,.16);color:#ffb3bc;font-weight:750}
+.btn-danger:hover{background:rgba(210,60,82,.28);border-color:rgba(255,112,129,.65)}
+:root[data-theme="light"] .btn-danger{background:rgba(210,60,82,.10);border-color:rgba(180,35,53,.5);color:#b42335}
+:root[data-theme="light"] .btn-danger:hover{background:rgba(210,60,82,.18)}
+.credit-actions button.btn-danger{border-color:rgba(255,112,129,.45);background:rgba(210,60,82,.16);color:#ffb3bc}
+:root[data-theme="light"] .credit-actions button.btn-danger{background:rgba(210,60,82,.10);border-color:rgba(180,35,53,.5);color:#b42335}
+.debt-record-actions .danger{color:#ff9c9c;font-weight:750}
+:root[data-theme="light"] .debt-record-actions .danger{color:#b42335}
+/* bill due-soon badge */
+.credit-status.is-due-soon{background:rgba(245,158,11,.18);color:#f2c879}
+:root[data-theme="light"] .credit-status.is-due-soon{background:#fef3c7;color:#92400e}
+:root[data-theme="light"] .credit-status.is-overdue{background:#fee2e2;color:#b91c1c}
+/* subscription upcoming actions */
+.subscription-upcoming-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
+.subscription-upcoming-actions .btn{font-size:.78rem;padding:7px 10px}
+@media(max-width:620px){
+  .subscription-upcoming-card{flex-wrap:wrap}
+  .subscription-upcoming-actions{flex-basis:100%;justify-content:flex-end}
+}

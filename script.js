@@ -491,15 +491,17 @@ function makeQrButton(image, provider) {
 /* TWQR (台灣Pay) payload, same format as the bank-issued QR images:
    TWQRP://個人轉帳/158/02/V1?D5=<bank code>&D6=<account padded to 16>&D10=901,
    URL-encoded as a whole. Generated locally so the QR always matches the account. */
-function twqrPayload(bank) {
+function twqrPayload(bank, amount) {
   const code = String(bank.code || "").trim();
   const account = String(bank.account || "").replace(/\D/g, "");
   if (!/^\d{3}$/.test(code) || account.length < 6 || account.length > 16) return "";
-  return encodeURIComponent(`TWQRP://個人轉帳/158/02/V1?D5=${code}&D6=${account.padStart(16, "0")}&D10=901`);
+  const amt = Math.floor(Number(amount) || 0);
+  const amountParam = amt > 0 && amt <= 9999999 ? `&D1=${amt * 100}` : "";
+  return encodeURIComponent(`TWQRP://個人轉帳/158/02/V1?D5=${code}&D6=${account.padStart(16, "0")}&D10=901${amountParam}`);
 }
 const generatedQrCache = new Map();
-function generatedQrDataUrl(bank) {
-  const payload = twqrPayload(bank);
+function generatedQrDataUrl(bank, amount) {
+  const payload = twqrPayload(bank, amount);
   if (!payload || typeof qrcode !== "function") return "";
   if (generatedQrCache.has(payload)) return generatedQrCache.get(payload);
   let url = "";
@@ -513,6 +515,110 @@ function generatedQrDataUrl(bank) {
   return url;
 }
 
+
+/* ---------- Share link with amount (?bank=013&amount=500&note=...) ---------- */
+const payRequest = (() => {
+  const params = new URLSearchParams(location.search);
+  const bank = (params.get("bank") || "").trim();
+  const amount = Math.floor(Number(params.get("amount")) || 0);
+  const note = (params.get("note") || "").trim().slice(0, 40);
+  if (!/^\d{3}$/.test(bank) || amount <= 0 || amount > 9999999) return null;
+  return { bank, amount, note };
+})();
+function payRequestBank() {
+  return payRequest ? BANKS.find(b => !b.hidden && b.code === payRequest.bank) : null;
+}
+function formatTwd(amount) {
+  return `NT$ ${Number(amount).toLocaleString("zh-TW")}`;
+}
+function shareLinkFor(bank, amount, note) {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("bank", bank.code);
+  if (amount > 0) url.searchParams.set("amount", String(amount));
+  if (note) url.searchParams.set("note", note);
+  return url.toString();
+}
+function shareMessageFor(bank, amount, note) {
+  const lines = [];
+  lines.push(`${note ? note + " " : ""}${amount > 0 ? formatTwd(amount) : "收款資訊"}`);
+  lines.push(`${bank.name}（${bank.code}）帳號 ${bank.account}，戶名 ${holderDisplay(bank)}`);
+  lines.push(`或點連結掃 QR${amount > 0 ? "（金額自動帶入）" : ""}：${shareLinkFor(bank, amount, note)}`);
+  return lines.join("\n");
+}
+let payRequestScrolled = false;
+function renderSharePanel() {
+  const select = document.getElementById("share-bank");
+  if (select) {
+    const visible = BANKS.filter(b => !b.hidden);
+    const current = select.value;
+    select.replaceChildren(...visible.map(b => {
+      const opt = document.createElement("option");
+      opt.value = b.code;
+      opt.textContent = `${b.name} ${b.code}`;
+      return opt;
+    }));
+    if (visible.some(b => b.code === current)) select.value = current;
+    updateSharePreview();
+  }
+  const banner = document.getElementById("pay-request");
+  const bank = payRequestBank();
+  if (banner) {
+    banner.hidden = !bank;
+    if (bank) {
+      document.getElementById("pay-request-amount").textContent = formatTwd(payRequest.amount);
+      document.getElementById("pay-request-note").textContent = payRequest.note ? `・${payRequest.note}` : "";
+      document.getElementById("pay-request-bank").textContent =
+        `請轉到 ${bank.name}（${bank.code}），戶名 ${holderDisplay(bank)}；掃下方 QR 金額會自動帶入。`;
+      if (!payRequestScrolled) {
+        payRequestScrolled = true;
+        setTimeout(() => banner.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
+      }
+    }
+  }
+}
+function shareFormValues() {
+  const select = document.getElementById("share-bank");
+  const bank = BANKS.find(b => !b.hidden && b.code === (select && select.value)) || BANKS.find(b => !b.hidden);
+  const amount = Math.floor(Number(document.getElementById("share-amount")?.value) || 0);
+  const note = (document.getElementById("share-note")?.value || "").trim().slice(0, 40);
+  return { bank, amount: amount > 0 && amount <= 9999999 ? amount : 0, note };
+}
+function updateSharePreview() {
+  const input = document.getElementById("share-link");
+  if (!input) return;
+  const { bank, amount, note } = shareFormValues();
+  input.value = bank ? shareLinkFor(bank, amount, note) : "";
+}
+function bindSharePanel() {
+  ["share-bank", "share-amount", "share-note"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", updateSharePreview);
+    document.getElementById(id)?.addEventListener("change", updateSharePreview);
+  });
+  document.getElementById("share-copy-link")?.addEventListener("click", async () => {
+    const { bank, amount, note } = shareFormValues();
+    if (!bank) return;
+    if (!amount) { showToast("請先輸入金額", 3000); return; }
+    await copyText(shareLinkFor(bank, amount, note), "已複製收款連結");
+  });
+  document.getElementById("share-copy-message")?.addEventListener("click", async () => {
+    const { bank, amount, note } = shareFormValues();
+    if (!bank) return;
+    if (!amount) { showToast("請先輸入金額", 3000); return; }
+    await copyText(shareMessageFor(bank, amount, note), "已複製整段訊息");
+  });
+  document.getElementById("pay-request-copy-account")?.addEventListener("click", async () => {
+    const bank = payRequestBank();
+    if (bank) await copyText(bank.account, "已複製帳號");
+  });
+  document.getElementById("pay-request-copy-all")?.addEventListener("click", async () => {
+    const bank = payRequestBank();
+    if (bank) await copyText(shareMessageFor(bank, payRequest.amount, payRequest.note), "已複製全部資訊");
+  });
+  document.getElementById("pay-request-others")?.addEventListener("click", () => {
+    document.getElementById("banks-grid")?.closest(".section-block")?.scrollIntoView({ behavior: "smooth" });
+  });
+}
+
 function makeBankCard(bank) {
   const paymentId = `bank:${bank.code}`;
   const card = createEl("div", {
@@ -524,7 +630,9 @@ function makeBankCard(bank) {
   const media = createEl("div", { class: "card-media center" });
   // Prefer the locally generated TWQR so the QR always matches the account;
   // fall back to an uploaded QR image only when generation is not possible.
-  const generatedQr = generatedQrDataUrl(bank);
+  const isPayTarget = Boolean(payRequest && bank.code === payRequest.bank);
+  if (isPayTarget) card.classList.add("is-pay-target");
+  const generatedQr = generatedQrDataUrl(bank, isPayTarget ? payRequest.amount : 0);
   if (generatedQr) {
     media.appendChild(makeQrButton(generatedQr, bank.name));
   } else if (bank.hasQr && bank.image) {
@@ -644,6 +752,7 @@ function renderAll() {
     ewalletGrid.appendChild(makeEwalletCard(w));
   });
   usdtCard.classList.toggle("is-favorite-card", favorites.has("usdt:trc20"));
+  renderSharePanel();
   // USDT address
   usdtAddressEl.textContent = USDT_ADDRESS;
 }
@@ -1750,6 +1859,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   supabaseSession = getSession();
   BANKS.splice(0, BANKS.length, ...personalData.banks);
   EWALLETS.splice(0, EWALLETS.length, ...personalData.ewallets);
+  bindSharePanel();
   renderAll();
   setupObservers();
   renderFavorites();

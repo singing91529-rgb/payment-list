@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Payment Hub</title>
-  <link rel="stylesheet" href="style.css?v=202612161400" />
+  <link rel="stylesheet" href="style.css?v=202612161405" />
 </head>
 <body>
   <header class="site-header">
@@ -106,6 +106,36 @@
     </section>
 
 
+
+    <section id="pay-request" class="pay-request container" hidden aria-label="應付金額">
+      <div class="pay-request-card">
+        <p class="pay-request-label">應付金額<span id="pay-request-note"></span></p>
+        <p class="pay-request-amount" id="pay-request-amount"></p>
+        <p class="muted" id="pay-request-bank"></p>
+        <div class="pay-request-actions">
+          <button class="btn ripple" type="button" id="pay-request-copy-account">複製帳號</button>
+          <button class="btn btn-secondary ripple" type="button" id="pay-request-copy-all">複製全部資訊</button>
+          <button class="btn btn-secondary ripple" type="button" id="pay-request-others">看其他付款方式</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="share-panel" class="share-panel container" aria-label="產生收款連結">
+      <div class="share-card">
+        <h3>產生收款連結</h3>
+        <p class="muted">選銀行、輸入金額，複製連結傳給朋友；對方打開會看到應付金額，掃 QR 金額自動帶入。</p>
+        <div class="share-form">
+          <label>銀行<select id="share-bank"></select></label>
+          <label>金額（NT$）<input id="share-amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" placeholder="例如：500"></label>
+          <label>備註（選填）<input id="share-note" type="text" maxlength="40" placeholder="例如：聚餐分攤"></label>
+        </div>
+        <input id="share-link" type="text" readonly aria-label="收款連結預覽">
+        <div class="share-actions">
+          <button class="btn ripple" type="button" id="share-copy-link">複製連結</button>
+          <button class="btn btn-secondary ripple" type="button" id="share-copy-message">複製整段訊息</button>
+        </div>
+      </div>
+    </section>
 
     <section id="friends-tool" class="tool-panel container" hidden>
       <div class="tool-heading"><div><p class="admin-kicker">PRIVATE TRANSFER DIRECTORY</p><h2>親友轉帳資料</h2><p class="muted">輸入共用密碼後，查看親友提供的收款資訊。</p></div><button class="btn btn-secondary" type="button" data-close-tool>返回首頁</button></div>
@@ -659,8 +689,8 @@
     </div>
   </div>
 
-  <script src="qrcode.js?v=202612161400"></script>
-  <script src="script.js?v=202612161400"></script>
+  <script src="qrcode.js?v=202612161405"></script>
+  <script src="script.js?v=202612161405"></script>
 </body>
 </html>
 

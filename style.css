@@ -1855,3 +1855,5 @@ button.overview-card{font:inherit;text-align:left;cursor:pointer;color:inherit;w
 .pay-request-amount{margin:4px 0;font-size:32px;font-weight:800;color:var(--text)}
 .is-pay-target{outline:2px solid #d4af37;outline-offset:2px}
 @media(max-width:640px){.share-form{grid-template-columns:1fr}}
+
+.pay-request,.share-panel{scroll-margin-top:96px}

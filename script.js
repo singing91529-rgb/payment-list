@@ -324,7 +324,7 @@ function persistPersonalData() {
     localStorage.setItem(PERSONAL_DATA_KEY, JSON.stringify(personalData));
     return true;
   } catch (error) {
-    showToast("Storage is full. Use smaller QR images or export and remove older entries.");
+    showToast("儲存空間不足，請使用較小的 QR 圖片，或先匯出備份後移除舊項目。");
     return false;
   }
 }
@@ -362,7 +362,15 @@ function createEl(tag, attrs = {}, ...children) {
   return el;
 }
 
-function showToast(text = "Copied Successfully", duration = 2400) {
+function makeEmptyState(message, actionLabel, onAction) {
+  const box = createEl("div", { class: "empty-state" }, createEl("p", { class: "muted" }, message));
+  if (actionLabel && onAction) {
+    box.appendChild(createEl("button", { class: "btn btn-secondary", type: "button", onclick: onAction }, actionLabel));
+  }
+  return box;
+}
+
+function showToast(text = "已複製", duration = 2400) {
   toastEl.textContent = text;
   toastEl.classList.add("show");
   clearTimeout(toastEl._t);
@@ -371,13 +379,13 @@ function showToast(text = "Copied Successfully", duration = 2400) {
   }, duration);
 }
 
-async function copyText(text, successMessage = "Copied successfully") {
+async function copyText(text, successMessage = "已複製到剪貼簿") {
   try {
     await navigator.clipboard.writeText(text);
     showToast(successMessage);
   } catch (err) {
     console.error("Copy failed", err);
-    showToast("Unable to copy. Check clipboard permissions and try again.");
+    showToast("無法複製，請檢查剪貼簿權限後再試一次。");
   }
 }
 
@@ -392,7 +400,7 @@ function loadFavorites() {
     return new Set(parsed);
   } catch (err) {
     console.error("Could not load favorites", err);
-    showToast("Saved favorites could not be loaded.");
+    showToast("無法載入已儲存的收藏。");
     return new Set();
   }
 }
@@ -402,7 +410,7 @@ function saveFavorites() {
     localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([...favorites]));
   } catch (err) {
     console.error("Could not save favorites", err);
-    showToast("Favorites could not be saved on this device.");
+    showToast("收藏無法儲存在此裝置。");
   }
 }
 
@@ -412,7 +420,7 @@ function makeFavoriteButton(paymentId, name) {
     class: `favorite-toggle${isFavorite ? " is-favorite" : ""}`,
     type: "button",
     dataset: { action: "favorite", paymentId },
-    "aria-label": `${isFavorite ? "Remove" : "Add"} ${name} ${isFavorite ? "from" : "to"} favorites`,
+    "aria-label": isFavorite ? `取消收藏 ${name}` : `將 ${name} 加入收藏`,
     "aria-pressed": String(isFavorite)
   }, "★");
 }
@@ -438,7 +446,7 @@ function openModal(imgSrc, provider = "") {
   clearTimeout(modalCloseTimer);
   previousModalFocus = document.activeElement;
   modalImg.src = imgSrc;
-  modalImg.alt = `${provider} QR code`;
+  modalImg.alt = `${provider} QR 放大圖`;
   modalCaption.textContent = provider;
   qrModal.setAttribute("aria-hidden", "false");
   qrModal.classList.remove("is-closing");
@@ -459,28 +467,38 @@ function closeModal() {
 
 /* ---------- Render functions ---------- */
 
+function makeQrButton(image, provider) {
+  const button = createEl("button", {
+    class: "qr-button",
+    type: "button",
+    dataset: { qrFull: image, qrProvider: provider },
+    "aria-label": `放大查看 ${provider} QR`
+  });
+  button.appendChild(createEl("img", {
+    class: "card-img qr-img payment-qr",
+    src: image,
+    alt: "",
+    dataset: { full: image, provider }
+  }));
+  return button;
+}
+
 function makeBankCard(bank) {
   const paymentId = `bank:${bank.code}`;
   const card = createEl("div", {
-    class: "card glass payment-card",
+    class: `card glass payment-card${favorites.has(paymentId) ? " is-favorite-card" : ""}`,
     dataset: { paymentId, search: `${bank.name} ${bank.code} ${bank.account}` }
   });
 
   // media area (QR or placeholder)
   const media = createEl("div", { class: "card-media center" });
   if (bank.hasQr && bank.image) {
-    const img = createEl("img", {
-      class: "card-img qr-img payment-qr",
-      src: bank.image,
-      alt: `${bank.name} QR`,
-      dataset: { full: bank.image, provider: bank.name }
-    });
-    media.appendChild(img);
+    media.appendChild(makeQrButton(bank.image, bank.name));
   } else {
     const coming = createEl("div", { class: "coming-soon" },
       createEl("span", { class: "coming-soon-icon", "aria-hidden": "true" }, "⌁"),
-      createEl("strong", {}, "Coming Soon"),
-      createEl("small", {}, "QR code unavailable")
+      createEl("strong", {}, "QR 尚未提供"),
+      createEl("small", {}, "請複製帳號轉帳")
     );
     media.appendChild(coming);
   }
@@ -502,8 +520,8 @@ function makeBankCard(bank) {
     makeFavoriteButton(paymentId, bank.name)
   );
   const meta = createEl("div", { class: "meta" },
-    createEl("span", { class: "code" }, `Bank code ${bank.code}`),
-    createEl("span", { class: "muted" }, "Account number")
+    createEl("span", { class: "code" }, `銀行代碼 ${bank.code}`),
+    createEl("span", { class: "muted" }, "帳號")
   );
   if (bank.holderName) meta.appendChild(createEl("span", { class: "holder-name" }, `戶名 ${maskHolderName(bank.holderName)}`));
   const acc = createEl("pre", { class: "address" }, bank.account);
@@ -513,17 +531,17 @@ function makeBankCard(bank) {
     class: "btn ripple",
     type: "button",
     dataset: { action: "copy-account", value: bank.account }
-  }, "Copy account"));
+  }, "複製帳號"));
   actions.appendChild(createEl("button", {
     class: "btn btn-secondary ripple",
     type: "button",
     dataset: { action: "copy-code", value: bank.code }
-  }, "Copy code"));
+  }, "複製代碼"));
   actions.appendChild(createEl("button", {
     class: "btn btn-secondary ripple copy-combined",
     type: "button",
     dataset: { action: "copy-bank-details", code: bank.code, account: bank.account }
-  }, "Copy both"));
+  }, "複製全部"));
 
   body.appendChild(heading);
   body.appendChild(meta);
@@ -539,32 +557,26 @@ function makeBankCard(bank) {
 function makeEwalletCard(ew) {
   const paymentId = `ewallet:${ew.name}`;
   const card = createEl("div", {
-    class: "card glass payment-card",
+    class: `card glass payment-card${favorites.has(paymentId) ? " is-favorite-card" : ""}`,
     dataset: { paymentId, search: ew.name }
   });
 
   const media = createEl("div", { class: "card-media center" });
-  const img = createEl("img", {
-    class: "card-img qr-img payment-qr",
-    src: ew.image,
-    alt: `${ew.name} QR`,
-    dataset: { full: ew.image, provider: ew.name }
-  });
-  media.appendChild(img);
+  media.appendChild(makeQrButton(ew.image, ew.name));
 
   const body = createEl("div", { class: "card-body" });
   const heading = createEl("div", { class: "card-heading" },
     createEl("h4", { class: "card-name" }, ew.name),
     makeFavoriteButton(paymentId, ew.name)
   );
-  const desc = createEl("p", { class: "muted" }, ew.holderName ? `戶名 ${maskHolderName(ew.holderName)} · Tap QR to view full size` : "Tap QR to view full size");
+  const desc = createEl("p", { class: "muted" }, ew.holderName ? `戶名 ${maskHolderName(ew.holderName)} · 點 QR 放大查看` : "點 QR 放大查看");
 
   const actions = createEl("div", { class: "card-actions" });
   actions.appendChild(createEl("button", {
     class: "btn ripple",
     type: "button",
     dataset: { action: "copy-provider", value: ew.name }
-  }, "Copy provider"));
+  }, "複製業者名稱"));
 
   body.appendChild(heading);
   body.appendChild(desc);
@@ -578,14 +590,20 @@ function makeEwalletCard(ew) {
 
 /* ---------- Initial render ---------- */
 function renderAll() {
-  // banks
-  BANKS.filter(b => !b.hidden).forEach(b => {
+  // Favorites are pinned to the top of their own section (no duplicated cards).
+  const pinnedFirst = (items, idOf) => items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => (favorites.has(idOf(b.item)) - favorites.has(idOf(a.item))) || (a.index - b.index))
+    .map(entry => entry.item);
+  banksGrid.replaceChildren();
+  pinnedFirst(BANKS.filter(b => !b.hidden), b => `bank:${b.code}`).forEach(b => {
     banksGrid.appendChild(makeBankCard(b));
   });
-  // ewallets
-  EWALLETS.filter(w => !w.hidden).forEach(w => {
+  ewalletGrid.replaceChildren();
+  pinnedFirst(EWALLETS.filter(w => !w.hidden), w => `ewallet:${w.name}`).forEach(w => {
     ewalletGrid.appendChild(makeEwalletCard(w));
   });
+  usdtCard.classList.toggle("is-favorite-card", favorites.has("usdt:trc20"));
   // USDT address
   usdtAddressEl.textContent = USDT_ADDRESS;
 }
@@ -595,17 +613,22 @@ function normalizeSearch(value) {
 }
 
 function renderFavorites() {
-  const cards = [];
-  BANKS.filter(bank => !bank.hidden && favorites.has(`bank:${bank.code}`)).forEach(bank => cards.push(makeBankCard(bank)));
-  EWALLETS.filter(wallet => !wallet.hidden && favorites.has(`ewallet:${wallet.name}`)).forEach(wallet => cards.push(makeEwalletCard(wallet)));
-  if (favorites.has("usdt:trc20")) {
-    const usdtFavoriteCard = usdtCard.cloneNode(true);
-    usdtFavoriteCard.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
-    cards.push(usdtFavoriteCard);
-  }
-  favoritesGrid.replaceChildren(...cards);
-  favoritesSection.hidden = cards.length === 0;
-  observeCards(favoritesGrid);
+  // Shortcut chips only: the actual cards stay pinned in their own sections,
+  // so a favorited payment method never appears twice.
+  const chips = [];
+  const addChip = (paymentId, name) => {
+    chips.push(createEl("button", {
+      class: "favorite-chip",
+      type: "button",
+      dataset: { favoriteJump: paymentId, search: name },
+      "aria-label": `前往收藏的 ${name}`
+    }, `★ ${name}`));
+  };
+  BANKS.filter(bank => !bank.hidden && favorites.has(`bank:${bank.code}`)).forEach(bank => addChip(`bank:${bank.code}`, bank.name));
+  EWALLETS.filter(wallet => !wallet.hidden && favorites.has(`ewallet:${wallet.name}`)).forEach(wallet => addChip(`ewallet:${wallet.name}`, wallet.name));
+  if (favorites.has("usdt:trc20")) addChip("usdt:trc20", "USDT (TRC20)");
+  favoritesGrid.replaceChildren(...chips);
+  favoritesSection.hidden = chips.length === 0;
   applySearch();
 }
 
@@ -631,8 +654,8 @@ function applySearch() {
   });
   usdtCard.closest(".section-block").hidden = usdtCard.hidden;
 
-  favoritesGrid.querySelectorAll(".payment-card").forEach(card => {
-    card.hidden = Boolean(query) && !normalizeSearch(card.dataset.search || card.textContent).includes(query);
+  favoritesGrid.querySelectorAll(".favorite-chip").forEach(chip => {
+    chip.hidden = Boolean(query) && !normalizeSearch(chip.dataset.search || chip.textContent).includes(query);
   });
   favoritesSection.hidden = ![...favoritesGrid.children].some(card => !card.hidden);
   searchEmpty.hidden = !query || visiblePayments > 0;
@@ -656,22 +679,16 @@ document.querySelectorAll("[data-scroll-target]").forEach(button => {
 });
 
 function toggleFavorite(paymentId) {
+  const card = document.querySelector(`.payment-card[data-payment-id="${CSS.escape(paymentId)}"]`);
+  const name = card?.querySelector(".card-name")?.textContent || paymentId;
   if (favorites.has(paymentId)) favorites.delete(paymentId);
   else favorites.add(paymentId);
   saveFavorites();
-  let name = paymentId;
-  document.querySelectorAll(".payment-card").forEach(card => {
-    if (card.dataset.paymentId !== paymentId) return;
-    const button = card.querySelector(".favorite-toggle");
-    name = card.querySelector(".card-name").textContent;
-    const isFavorite = favorites.has(paymentId);
-    button.classList.toggle("is-favorite", isFavorite);
-    button.setAttribute("aria-pressed", String(isFavorite));
-    button.setAttribute("aria-label", `${isFavorite ? "Remove" : "Add"} ${name} ${isFavorite ? "from" : "to"} favorites`);
-  });
+  renderAll();
   renderFavorites();
+  observeCards();
   animateOverview();
-  showToast(favorites.has(paymentId) ? `${name} added to favorites` : `${name} removed from favorites`);
+  showToast(favorites.has(paymentId) ? `已收藏 ${name}，置頂顯示` : `已取消收藏 ${name}`);
 }
 
 /* ---------- Events ---------- */
@@ -693,15 +710,31 @@ document.addEventListener("click", async (e) => {
   const actionButton = target.closest("button[data-action]");
   if (actionButton) {
     const { action, value, code, account } = actionButton.dataset;
-    if (action === "copy-account") await copyText(value, "Account number copied");
-    else if (action === "copy-code") await copyText(value, "Bank code copied");
+    if (action === "copy-account") await copyText(value, "已複製帳號");
+    else if (action === "copy-code") await copyText(value, "已複製銀行代碼");
     else if (action === "copy-bank-details") {
-      await copyText(`Bank code: ${code}\nAccount number: ${account}`, "Bank code and account number copied");
-    } else if (action === "copy-provider") await copyText(value, "Payment provider copied");
-    else if (action === "copy-usdt") await copyText(USDT_ADDRESS, "USDT wallet address copied");
+      await copyText(`銀行代碼：${code}\n帳號：${account}`, "已複製銀行代碼與帳號");
+    } else if (action === "copy-provider") await copyText(value, "已複製業者名稱");
+    else if (action === "copy-usdt") await copyText(USDT_ADDRESS, "已複製 USDT 錢包地址");
     return;
   }
 
+  const favoriteChip = target.closest("[data-favorite-jump]");
+  if (favoriteChip) {
+    const card = document.querySelector(`.payment-card[data-payment-id="${CSS.escape(favoriteChip.dataset.favoriteJump)}"]`);
+    if (card && !card.hidden) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.add("is-jump-highlight");
+      setTimeout(() => card.classList.remove("is-jump-highlight"), 1600);
+    }
+    return;
+  }
+
+  const qrButton = target.closest(".qr-button");
+  if (qrButton) {
+    openModal(qrButton.dataset.qrFull, qrButton.dataset.qrProvider || "");
+    return;
+  }
   const qrImage = target.closest("img.payment-qr");
   if (qrImage) openModal(qrImage.dataset.full || qrImage.src, qrImage.dataset.provider || qrImage.alt);
 });
@@ -875,7 +908,7 @@ function enterAdminMode() {
   adminMode = true;
   adminToggle.hidden = false;
   adminPanel.hidden = false;
-  adminToggle.textContent = "Admin Mode ✓";
+  adminToggle.textContent = "管理模式 ✓";
   renderAdminLists();
   const activePage = document.querySelector("[data-nav-page].is-active")?.dataset.navPage || "home";
   $("admin-payment-lists").hidden = activePage !== "home";
@@ -891,7 +924,7 @@ function exitAdminMode() {
   if (maskButton) { maskButton.textContent = "顯示完整帳號"; maskButton.setAttribute("aria-pressed", "false"); }
   adminPanel.hidden = true;
   editor.hidden = true;
-  adminToggle.textContent = "Admin Mode";
+  adminToggle.textContent = "管理模式";
   if ($("friend-admin-editor")) $("friend-admin-editor").hidden = true;
   setSession(null);
   loadCloudPayments().catch(error => console.warn("Could not refresh public view", error));
@@ -904,14 +937,14 @@ function renderAdminLists() {
       const row = createEl("div", { class: "admin-list-row" },
         createEl("span", { class: "admin-item-label" }, label),
         createEl("span", { class: "admin-item-actions" },
-          createEl("button", { class: "btn btn-secondary", type: "button", dataset: { adminAction: "toggle-hidden", type, index } }, item.hidden ? "Show" : "Hide"),
-          createEl("button", { class: "btn btn-secondary", type: "button", dataset: { adminAction: "edit", type, index } }, "Edit"),
-          createEl("button", { class: "btn btn-danger", type: "button", dataset: { adminAction: "delete", type, index } }, "Delete")
+          createEl("button", { class: "btn btn-secondary", type: "button", dataset: { adminAction: "toggle-hidden", type, index } }, item.hidden ? "顯示" : "隱藏"),
+          createEl("button", { class: "btn btn-secondary", type: "button", dataset: { adminAction: "edit", type, index } }, "編輯"),
+          createEl("button", { class: "btn btn-danger", type: "button", dataset: { adminAction: "delete", type, index } }, "刪除")
         )
       );
       target.appendChild(row);
     });
-    if (!items.length) target.appendChild(createEl("p", { class: "admin-note" }, "No entries yet."));
+    if (!items.length) target.appendChild(createEl("p", { class: "admin-note" }, "尚無項目。"));
   };
   renderList(BANKS, "bank", $("admin-banks-list"));
   renderList(EWALLETS, "wallet", $("admin-wallets-list"));
@@ -923,23 +956,23 @@ function openEditor(type, index = -1) {
   const isBank = type === "bank";
   $("bank-code-wrap").hidden = !isBank;
   $("bank-account-wrap").hidden = !isBank;
-  $("editor-title").textContent = `${index < 0 ? "Add" : "Edit"} ${isBank ? "bank" : "e-wallet"}`;
+  $("editor-title").textContent = `${index < 0 ? "新增" : "編輯"}${isBank ? "銀行" : "電子支付"}`;
   const item = index < 0 ? null : (isBank ? BANKS[index] : EWALLETS[index]);
   $("editor-name").value = item?.name || "";
   $("editor-code").value = item?.code || "";
   $("editor-account").value = item?.account || "";
-  $("editor-image-status").textContent = item?.image ? "Current QR image will be retained unless you choose a new one." : "No QR image selected.";
+  $("editor-image-status").textContent = item?.image ? "若未選擇新圖片，將保留現有 QR 圖片。" : "尚未選擇 QR 圖片。";
   editor.hidden = false;
   editor.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 function readImageFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) return resolve("");
-    if (!["image/jpeg", "image/png"].includes(file.type)) return reject(new Error("Only JPG and PNG images are supported."));
-    if (file.size > 1.5 * 1024 * 1024) return reject(new Error("Please use an image smaller than 1.5 MB."));
+    if (!["image/jpeg", "image/png"].includes(file.type)) return reject(new Error("圖片只支援 JPG 或 PNG。"));
+    if (file.size > 1.5 * 1024 * 1024) return reject(new Error("圖片請小於 1.5 MB。"));
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read the image."));
+    reader.onerror = () => reject(new Error("無法讀取圖片。"));
     reader.readAsDataURL(file);
   });
 }
@@ -1020,7 +1053,7 @@ $("export-data").addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const link = createEl("a", { href: url, download: "payment-hub-backup.json" });
   document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-  showToast("Backup exported.");
+  showToast("備份已匯出。");
 });
 $("import-data").addEventListener("click", () => importFile.click());
 function backupKeyOf(item, type) {
@@ -1062,7 +1095,7 @@ importFile.addEventListener("change", async () => {
   try {
     const data = JSON.parse(await file.text());
     if (data.format !== "payment-hub-personal-backup" || !Array.isArray(data.banks) || !Array.isArray(data.ewallets)) {
-      throw new Error("This file is not a valid Payment Hub backup.");
+      throw new Error("這不是有效的 Payment Hub 備份檔。");
     }
     const validItem = item => item && typeof item === "object" && typeof item.name === "string" && item.name.trim();
     if (!data.banks.every(validItem) || !data.ewallets.every(validItem)) {
@@ -1100,7 +1133,7 @@ importFile.addEventListener("change", async () => {
       if (previousStored === null) localStorage.removeItem(PERSONAL_DATA_KEY);
       else localStorage.setItem(PERSONAL_DATA_KEY, previousStored);
     } catch (rollbackError) { console.warn("Import rollback storage failed", rollbackError); }
-    showToast(error.message || "Could not import backup.");
+    showToast(error.message || "無法匯入備份。");
   }
   finally { importFile.value = ""; }
 });
@@ -1167,7 +1200,7 @@ function renderFriendRows() {
   const q = ($("friend-search")?.value || "").trim().toLowerCase();
   const rows = friendRows.filter(r => (r.is_active || adminMode) &&
     [r.name,r.bank_name,r.bank_code,r.branch_name,r.account_number,r.note].join(" ").toLowerCase().includes(q));
-  if (!rows.length) { list.append(createEl("p",{class:"muted"},"目前沒有符合條件的親友資料。")); return; }
+  if (!rows.length) { list.append(makeEmptyState(q ? "找不到符合搜尋的親友資料，換個關鍵字試試。" : "尚無親友資料。管理員登入後可在下方表單新增。")); return; }
   rows.forEach(row => {
     const card = createEl("article",{class:"friend-card"});
     const top = createEl("div",{class:"tool-heading"},
@@ -1256,7 +1289,7 @@ function renderDebtAdmin() {
   $("debt-paid-count").textContent = paid.length;
   const list = $("debt-record-list"); list.replaceChildren();
   const rows = debtRows.filter(row => debtFilter === "all" || row.status === debtFilter);
-  if (!rows.length) { list.append(createEl("p",{class:"muted"},"目前沒有符合條件的欠款提醒。")); return; }
+  if (!rows.length) { list.append(makeEmptyState(debtRows.length ? "此分類目前沒有紀錄，切換上方篩選查看其他狀態。" : "尚無欠款提醒。有人送出提醒後會出現在這裡。", "重新整理", () => loadDebtRows().catch(e => showToast(e.message)))); return; }
   rows.forEach(row => {
     const card = createEl("article",{class:"debt-record"});
     const top = createEl("div",{class:"debt-record-top"},
@@ -1308,7 +1341,7 @@ function renderReceivables() {
   $("receivable-paid-count").textContent = paid.length;
   const list = $("receivable-record-list"); list.replaceChildren();
   const rows = receivableRows.filter(row => receivableFilter === "all" || (receivableFilter === "paid" ? row.status === "paid" : row.status !== "paid"));
-  if (!rows.length) { list.append(createEl("p",{class:"muted"},"目前沒有符合條件的紀錄。")); return; }
+  if (!rows.length) { list.append(makeEmptyState(receivableRows.length ? "此分類目前沒有紀錄，切換上方篩選查看其他狀態。" : "尚無他人欠款紀錄。點「新增欠款」記錄第一筆。", receivableRows.length ? null : "＋ 新增欠款", () => $("receivable-add")?.click())); return; }
   rows.forEach(row => {
     const card = createEl("article",{class:"debt-record"});
     const overdue = row.status !== "paid" && row.due_date && dateOnlyDiff(row.due_date) > 0;
@@ -1710,16 +1743,16 @@ const MARKET_SYMBOLS=[
   {id:"TWII",name:"台灣加權指數",code:"TAIEX",group:"tw",unit:"點",providerSymbol:"^TWII"}
 ];
 const MARKET_CHART_RANGES={day:{label:"日線",range:"1d",interval:"5m"},week:{label:"週線",range:"5d",interval:"30m"},month:{label:"月線",range:"1mo",interval:"1d"}};
-let marketQuotes={},marketSelected="GOLD",marketRange="day",marketLastUpdated="",marketHistoryRequest=0,marketQuoteRequest=0,marketWatchlist=loadMarketWatchlist();
+let marketQuotes={},marketQuotesLoading=false,marketSelected="GOLD",marketRange="day",marketLastUpdated="",marketHistoryRequest=0,marketQuoteRequest=0,marketWatchlist=loadMarketWatchlist();
 function loadMarketWatchlist(){try{const saved=JSON.parse(localStorage.getItem(MARKET_STORAGE_KEY)||"null");if(Array.isArray(saved))return [...new Set(saved.filter(id=>MARKET_SYMBOLS.some(s=>s.id===id)))];}catch(e){console.warn("Market watchlist local data error",e);}return [...MARKET_DEFAULT_WATCH];}
 function saveMarketWatchlist(){try{localStorage.setItem(MARKET_STORAGE_KEY,JSON.stringify(marketWatchlist));}catch(e){console.warn("Cannot save market watchlist",e);}}
 function marketNumber(v,d=2){return Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});}
 function marketQuoteAge(t){return t?new Date(t*1000).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"報價時間未知";}
-function marketCard(s){const q=marketQuotes[s.id],selected=marketSelected===s.id,watched=marketWatchlist.includes(s.id),price=q&&Number.isFinite(q.price)?marketNumber(q.price):"暫無報價",age=q?marketQuoteAge(q.timestamp):"尚無可用時間",change=q&&Number.isFinite(q.change)&&Number.isFinite(q.changePercent)?(q.change>0?"+":"")+marketNumber(q.change)+" ("+(q.change>0?"+":"")+marketNumber(q.changePercent)+"%)":"漲跌資料暫缺",trend=q?(q.change>0?"up":q.change<0?"down":"flat"):"flat";return '<article class="market-card '+(selected?"is-selected":"")+'"><div class="market-card-top"><div class="market-card-name"><strong>'+s.name+'</strong><small>'+s.code+' · '+s.unit+'</small></div><button type="button" class="market-star '+(watched?"is-active":"")+'" data-market-watch="'+s.id+'" aria-label="'+(watched?"移除自選":"加入自選")+'" aria-pressed="'+watched+'">★</button></div><button type="button" class="market-select" data-market-select="'+s.id+'"><span class="market-price">'+price+'</span><span class="market-change '+trend+'">'+(q?change:"尚未取得報價")+'</span></button><div class="market-card-foot"><span>'+(q?"Yahoo Finance · 可能延遲":"資料尚未取得")+'</span><span>'+age+'</span></div></article>';}
+function marketCard(s){const q=marketQuotes[s.id],selected=marketSelected===s.id,watched=marketWatchlist.includes(s.id),price=q&&Number.isFinite(q.price)?marketNumber(q.price):(marketQuotesLoading?"載入中…":"暫無報價"),age=q?marketQuoteAge(q.timestamp):(marketQuotesLoading?"等待資料":"尚無可用時間"),change=q&&Number.isFinite(q.change)&&Number.isFinite(q.changePercent)?(q.change>0?"+":"")+marketNumber(q.change)+" ("+(q.change>0?"+":"")+marketNumber(q.changePercent)+"%)":"漲跌資料暫缺",trend=q?(q.change>0?"up":q.change<0?"down":"flat"):"flat";return '<article class="market-card '+(selected?"is-selected":"")+'"><div class="market-card-top"><div class="market-card-name"><strong>'+s.name+'</strong><small>'+s.code+' · '+s.unit+'</small></div><button type="button" class="market-star '+(watched?"is-active":"")+'" data-market-watch="'+s.id+'" aria-label="'+(watched?"移除自選":"加入自選")+'" aria-pressed="'+watched+'">★</button></div><button type="button" class="market-select" data-market-select="'+s.id+'"><span class="market-price">'+price+'</span><span class="market-change '+trend+'">'+(q?change:(marketQuotesLoading?"正在取得報價…":"尚未取得報價"))+'</span></button><div class="market-card-foot"><span>'+(q?"Yahoo Finance · 可能延遲":(marketQuotesLoading?"載入中":"資料尚未取得"))+'</span><span>'+age+'</span></div></article>';}
 function renderMarketCards(){const render=(id,list)=>{const el=$(id);if(el)el.innerHTML=list.length?list.map(marketCard).join(""):'<div class="market-empty">尚未加入自選標的。</div>';};render("market-watchlist",MARKET_SYMBOLS.filter(s=>marketWatchlist.includes(s.id)));render("market-gold",MARKET_SYMBOLS.filter(s=>s.group==="gold"));render("market-us",MARKET_SYMBOLS.filter(s=>s.group==="us"));render("market-tw",MARKET_SYMBOLS.filter(s=>s.group==="tw"));}
 async function fetchYahooChart(symbol,range,interval){const endpoint="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range="+encodeURIComponent(range)+"&interval="+encodeURIComponent(interval),urls=["https://proxy.cors.dev/"+endpoint,"https://api.allorigins.win/raw?url="+encodeURIComponent(endpoint)];let last;for(const url of urls){try{const r=await fetch(url,{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error("行情服務 HTTP "+r.status);const data=await r.json(),result=data?.chart?.result?.[0];if(data?.chart?.error)throw new Error(data.chart.error.description||"行情來源回傳錯誤");if(!result?.meta)throw new Error("行情資料格式不完整");return result;}catch(e){last=e;}}throw last||new Error("目前無法連接行情來源");}
 function quoteFromChart(result){const m=result.meta||{},values=(result.indicators?.quote?.[0]?.close||[]).filter(Number.isFinite),price=Number.isFinite(m.regularMarketPrice)?m.regularMarketPrice:(values.length?values[values.length-1]:null),previous=Number.isFinite(m.chartPreviousClose)?m.chartPreviousClose:m.previousClose,change=Number.isFinite(price)&&Number.isFinite(previous)?price-previous:null;return {price,change,changePercent:Number.isFinite(change)&&previous?change/previous*100:null,timestamp:m.regularMarketTime||((result.timestamp||[]).filter(Boolean).slice(-1)[0]||null),currency:m.currency||""};}
-async function loadMarketQuotes(){const status=$("market-status"),dot=$("market-live-dot"),button=$("market-refresh"),request=++marketQuoteRequest;if(status)status.textContent=Object.keys(marketQuotes).length?"正在更新行情；保留上次成功資料…":"正在連線取得市場資料…";if(dot)dot.classList.remove("is-live");if(button){button.disabled=true;button.textContent="更新中…";}const results=await Promise.allSettled(MARKET_SYMBOLS.map(async s=>[s.id,quoteFromChart(await fetchYahooChart(s.providerSymbol,"1d","1d"))]));if(request!==marketQuoteRequest)return;let successes=0;const next={...marketQuotes};results.forEach((r,i)=>{if(r.status==="fulfilled"&&Number.isFinite(r.value[1].price)){next[r.value[0]]=r.value[1];successes++;}else console.warn("Market quote unavailable:",MARKET_SYMBOLS[i].id,r.reason);});marketQuotes=next;if(successes)marketLastUpdated=new Date().toLocaleString("zh-TW",{timeZone:"Asia/Taipei"});renderMarketCards();if(status){const times=MARKET_SYMBOLS.map(s=>marketQuotes[s.id]?.timestamp).filter(Boolean).map(t=>t*1000),latest=times.length?new Date(Math.max(...times)).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"無可用報價時間";if(successes){status.textContent=successes+" / 6 項更新成功｜頁面更新："+marketLastUpdated+"｜最新來源報價時間："+latest;if(dot)dot.classList.add("is-live");}else status.textContent=Object.keys(marketQuotes).length?"本次更新失敗，保留上次成功資料；來源報價時間不變。":"目前無法取得行情，請稍後重試。";}if(button){button.disabled=false;button.textContent="↻ 更新行情";}if(!marketHistoryRequest)renderMarketChart();}
+async function loadMarketQuotes(){const status=$("market-status"),dot=$("market-live-dot"),button=$("market-refresh"),request=++marketQuoteRequest;marketQuotesLoading=true;renderMarketCards();if(status)status.textContent=Object.keys(marketQuotes).length?"正在更新行情；保留上次成功資料…":"正在連線取得市場資料…";if(dot)dot.classList.remove("is-live");if(button){button.disabled=true;button.textContent="更新中…";}const results=await Promise.allSettled(MARKET_SYMBOLS.map(async s=>[s.id,quoteFromChart(await fetchYahooChart(s.providerSymbol,"1d","1d"))]));if(request!==marketQuoteRequest)return;let successes=0;const next={...marketQuotes};results.forEach((r,i)=>{if(r.status==="fulfilled"&&Number.isFinite(r.value[1].price)){next[r.value[0]]=r.value[1];successes++;}else console.warn("Market quote unavailable:",MARKET_SYMBOLS[i].id,r.reason);});marketQuotes=next;marketQuotesLoading=false;if(successes)marketLastUpdated=new Date().toLocaleString("zh-TW",{timeZone:"Asia/Taipei"});renderMarketCards();if(status){const times=MARKET_SYMBOLS.map(s=>marketQuotes[s.id]?.timestamp).filter(Boolean).map(t=>t*1000),latest=times.length?new Date(Math.max(...times)).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"無可用報價時間";if(successes){status.textContent=successes+" / 6 項更新成功｜頁面更新："+marketLastUpdated+"｜最新來源報價時間："+latest;if(dot)dot.classList.add("is-live");}else status.textContent=Object.keys(marketQuotes).length?"本次更新失敗，保留上次成功資料；來源報價時間不變。":"目前無法取得行情，請稍後重試。";}if(button){button.disabled=false;button.textContent="↻ 更新行情";}if(!marketHistoryRequest)renderMarketChart();}
 function drawMarketChart(points){const el=$("market-chart"),values=points.map(p=>p.value).filter(Number.isFinite);if(!el)return;if(values.length<2){el.innerHTML='<div class="market-empty">此期間暫無足夠的歷史走勢資料。</div>';return;}const w=900,h=220,p=18,min=Math.min(...values),max=Math.max(...values),span=max-min||Math.abs(max)*.001||1,xy=values.map((v,i)=>({x:p+(w-p*2)*i/(values.length-1),y:h-p-(v-min)/span*(h-p*2)})),line=xy.map(q=>q.x.toFixed(1)+","+q.y.toFixed(1)).join(" "),area="M "+xy[0].x+" "+(h-p)+" L "+xy.map(q=>q.x+" "+q.y).join(" L ")+" L "+xy[xy.length-1].x+" "+(h-p)+" Z";el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="市場歷史走勢圖"><defs><linearGradient id="market-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#287fc7" stop-opacity=".28"/><stop offset="100%" stop-color="#287fc7" stop-opacity=".02"/></linearGradient></defs><path d="'+area+'" fill="url(#market-area-fill)"/><polyline points="'+line+'" fill="none" stroke="#287fc7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><line x1="'+p+'" y1="'+(h-p)+'" x2="'+(w-p)+'" y2="'+(h-p)+'" stroke="currentColor" opacity=".16"/></svg>';}
 async function renderMarketChart(){const s=MARKET_SYMBOLS.find(x=>x.id===marketSelected);if(!s)return;const req=++marketHistoryRequest;$("market-chart-title").textContent=s.name+" 走勢";$("market-chart-meta").textContent=MARKET_CHART_RANGES[marketRange].label+"｜"+s.unit+"｜來源：Yahoo Finance（可能延遲）";$("market-chart").innerHTML='<div class="market-empty">正在載入歷史走勢…</div>';try{const cfg=MARKET_CHART_RANGES[marketRange],r=await fetchYahooChart(s.providerSymbol,cfg.range,cfg.interval);if(req!==marketHistoryRequest)return;const ts=r.timestamp||[],closes=r.indicators?.quote?.[0]?.close||[],points=ts.map((time,i)=>({time,value:closes[i]})).filter(x=>Number.isFinite(x.value));drawMarketChart(points);$("market-chart-note").textContent="來源：Yahoo Finance Chart 資料服務；最後資料點："+(points.length?marketQuoteAge(points[points.length-1].time):"未知")+"。歷史資料時間可能與報價卡不同。";}catch(e){if(req!==marketHistoryRequest)return;console.warn("Market history unavailable",e);$("market-chart").innerHTML='<div class="market-empty">目前無法取得此標的的歷史走勢。請稍後重試；不會以模擬數值取代。</div>';$("market-chart-note").textContent="歷史走勢目前不可用；上方報價卡不會因圖表失敗而被虛構值覆蓋。";}}
 document.addEventListener("click",event=>{const watch=event.target.closest("[data-market-watch]");if(watch){const id=watch.dataset.marketWatch;marketWatchlist=marketWatchlist.includes(id)?marketWatchlist.filter(x=>x!==id):[...marketWatchlist,id];saveMarketWatchlist();renderMarketCards();return;}const select=event.target.closest("[data-market-select]");if(select){marketSelected=select.dataset.marketSelect;renderMarketCards();renderMarketChart();}});
@@ -2317,13 +2350,33 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
   window.__paymentHubSubscriptionManagerInstalled = true;
 
   const CATEGORY_LABELS = {
-    ai:"AI 工具",streaming:"影音串流",cloud:"雲端儲存",
-    software:"軟體／工具",membership:"會員／其他服務",other:"其他"
+    ai:"AI 工具",streaming:"影音串流",music:"音樂",fitness:"健身／運動",cloud:"雲端儲存",
+    software:"軟體／工具",education:"教育／學習",gaming:"遊戲",membership:"會員／其他服務",other:"其他"
   };
   const CATEGORY_COLORS = {
-    ai:"#7c8df5",streaming:"#e58b58",cloud:"#36b6a5",
-    software:"#b18ae8",membership:"#d6ab42",other:"#8292a8"
+    ai:"#7c8df5",streaming:"#e58b58",music:"#e56ba0",fitness:"#4cb782",cloud:"#36b6a5",
+    software:"#b18ae8",education:"#5aa2e8",gaming:"#8a6fe8",membership:"#d6ab42",other:"#8292a8"
   };
+  // Keyword suggestion only: never rewrites an existing record's category.
+  const suggestCategory = name => {
+    const text = String(name || "").toLowerCase();
+    if (!text.trim()) return null;
+    const rules = [
+      ["fitness", ["world gym","健身","瑜伽","yoga","gym","fitness","游泳","運動"]],
+      ["music", ["spotify","apple music","youtube music","kkbox","音樂","tidal"]],
+      ["ai", ["chatgpt","claude","openai","gemini","copilot","perplexity","midjourney"]],
+      ["streaming", ["netflix","disney","hbo","youtube premium","影音","串流","friday","hamivideo"]],
+      ["cloud", ["icloud","google one","dropbox","onedrive","雲端","儲存"]],
+      ["education", ["duolingo","udemy","coursera","hahow","學習","課程","教育"]],
+      ["gaming", ["playstation","xbox","nintendo","steam","遊戲","game pass"]],
+      ["software", ["microsoft 365","adobe","notion","軟體","office"]]
+    ];
+    for (const [category, keywords] of rules) {
+      if (keywords.some(keyword => text.includes(keyword))) return category;
+    }
+    return null;
+  };
+  window.__paymentHubSuggestCategory = suggestCategory;
   const CURRENCY_SYMBOLS = {TWD:"NT$",USD:"US$",JPY:"¥",KRW:"₩",AUD:"A$",CNY:"¥"};
   const STATUS_LABELS = {active:"使用中",paused:"已暫停",cancelled:"已取消"};
   let items = [];
@@ -2465,7 +2518,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     centerText.setAttribute("class","subscription-donut-total");centerText.textContent="月均";
     const centerAmount = document.createElementNS("http://www.w3.org/2000/svg","text");
     centerAmount.setAttribute("x","110");centerAmount.setAttribute("y","127");centerAmount.setAttribute("text-anchor","middle");
-    centerAmount.setAttribute("class","subscription-donut-amount");centerAmount.textContent=Math.round(all).toLocaleString("zh-TW");
+    centerAmount.setAttribute("class","subscription-donut-amount");centerAmount.textContent="NT$ "+Math.round(all).toLocaleString("zh-TW");
     svg.append(centerText,centerAmount);
     target.appendChild(svg);
     entries.forEach(([category,value])=>{
@@ -2508,7 +2561,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     const upcoming=activeItems().map(row=>({row,days:daysFromToday(row.next_charge_on)}))
       .filter(item=>item.days!==null&&item.days<=30)
       .sort((a,b)=>a.days-b.days);
-    if(!upcoming.length){target.append(make("p","muted","未來 30 天沒有已設定日期的訂閱扣款。"));return;}
+    if(!upcoming.length){target.append(make("p","muted",items.length?"未來 30 天沒有已設定日期的訂閱扣款。":"尚無訂閱資料，新增後這裡會顯示逾期與近期扣款。"));return;}
     upcoming.forEach(({row,days})=>{
       const card=make("article","subscription-upcoming-card");
       const left=make("div","subscription-upcoming-main");
@@ -2533,7 +2586,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     const target=node("subscription-list");
     target.replaceChildren();
     const shown=items.filter(row=>currentFilter==="all"||row.status===currentFilter);
-    if(!shown.length){target.append(make("p","muted","目前沒有符合條件的訂閱。"));return;}
+    if(!shown.length){const box=make("div","empty-state");box.append(make("p","muted",items.length?"此狀態目前沒有訂閱，切換上方篩選查看其他狀態。":"尚無訂閱紀錄。點「新增訂閱」記錄第一筆，之後會自動分析月均支出。"));if(!items.length){const add=make("button","btn btn-secondary","＋ 新增訂閱");add.type="button";add.addEventListener("click",()=>openForm());box.appendChild(add);}target.appendChild(box);return;}
     shown.forEach(row=>{
       const card=make("article","subscription-item-card");
       const head=make("div","subscription-item-head");
@@ -2637,6 +2690,8 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     node("subscription-note").value=row?.note||"";
     node("subscription-form-title").textContent=row?"編輯訂閱":"新增訂閱";
     node("subscription-form-error").textContent="";
+    node("subscription-category").dataset.manual=row?"1":"";
+    updateCategoryHint();
     togglePaymentFields();toggleCustomCycle();
     node("subscription-form").hidden=false;
     node("subscription-form").scrollIntoView({behavior:"smooth",block:"center"});
@@ -2725,6 +2780,28 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     const reloaded=await loadItems();showToast(reloaded?"訂閱紀錄已刪除。":"已送出刪除，但重新讀取失敗，請重新整理確認。");
   }
 
+  function updateCategoryHint() {
+    const hint=node("subscription-category-hint");
+    if(!hint)return;
+    const suggested=suggestCategory(node("subscription-service").value);
+    const current=node("subscription-category").value;
+    if(suggested&&suggested!==current){
+      hint.hidden=false;
+      hint.textContent="建議分類："+(CATEGORY_LABELS[suggested]||suggested)+"（點此套用，不會自動修改既有紀錄）";
+      hint.onclick=()=>{node("subscription-category").value=suggested;node("subscription-category").dataset.manual="1";updateCategoryHint();};
+    }else{hint.hidden=true;hint.textContent="";hint.onclick=null;}
+  }
+  node("subscription-service")?.addEventListener("input",()=>{
+    const category=node("subscription-category");
+    const suggested=suggestCategory(node("subscription-service").value);
+    // New records only, and only until the user picks a category manually.
+    if(!node("subscription-id").value&&!category.dataset.manual&&suggested)category.value=suggested;
+    updateCategoryHint();
+  });
+  node("subscription-category")?.addEventListener("change",()=>{
+    node("subscription-category").dataset.manual="1";
+    updateCategoryHint();
+  });
   node("subscription-add")?.addEventListener("click",()=>openForm());
   node("subscription-form-close")?.addEventListener("click",clearForm);
   node("subscription-cancel")?.addEventListener("click",clearForm);
@@ -2851,7 +2928,7 @@ setInterval(()=>{if(!document.hidden&&document.querySelector("#market-tool:not([
     }
   }
 
-  // The existing Admin Mode button calls this function when the user is logged out.
+  // The existing admin-mode button calls this function when the user is logged out.
   requestAdminAccess = function requestAdminAccess() {
     message.textContent = "";
     modal.hidden = false;
@@ -3190,12 +3267,12 @@ function sortBillsByDue(bills, remainingOf) {
     const totalLimit=data.banks.reduce((s,b)=>s+Number(b.credit_limit||0),0), totalUsed=data.banks.reduce((s,b)=>s+bankUsedAmount(b),0), rate=totalLimit?totalUsed/totalLimit*100:0;
     const ym=monthKey(new Date()); const monthBills=data.bills.filter(b=>b.bill_month===ym); const billTotal=monthBills.reduce((s,b)=>s+Number(b.bill_amount||0),0); const billLeft=monthBills.reduce((s,b)=>s+billRemaining(b),0); const instTotal=data.installments.reduce((s,x)=>s+(remainCount(x)?installmentPer(x):0),0);
     if($c("credit-stats-summary"))$c("credit-stats-summary").innerHTML=`<article class="credit-stat-tile"><span>信用卡總額度</span><strong>${money(totalLimit)}</strong><small>${data.banks.length} 家銀行</small></article><article class="credit-stat-tile"><span>未繳帳單占用額度</span><strong>${money(totalUsed)}</strong><small>所有未繳帳單餘額合計（含本月未繳 ${money(billLeft)}）；分期與未出帳不計入</small></article><article class="credit-stat-tile"><span>未繳帳單占用率</span><strong>${rate.toFixed(1)}%</strong><div class="credit-progress"><i style="width:${Math.min(100,rate)}%"></i></div><small>未繳帳單占用額度 ÷ 總額度，不含分期與未出帳${rate>=90?"；額度非常緊繃":rate>=80?"；占用率偏高":""}</small></article><article class="credit-stat-tile"><span>本月分期應繳估算</span><strong>${money(instTotal)}</strong><small>進行中分期</small></article>`;
-    const bankList=$c("credit-bank-list"); if(bankList)bankList.innerHTML=data.banks.length?data.banks.map(b=>{const used=bankUsedAmount(b),r=Number(b.credit_limit)?used/Number(b.credit_limit)*100:0;return `<article class="credit-bank-row"><div class="credit-bank-top"><div><h4>${esc(b.bank_name)}</h4><small>共用額度 · ${bankCards(b.id).length} 張卡</small></div><div class="credit-actions"><button data-credit-edit-bank="${b.id}">編輯</button><button class="btn-danger" data-credit-delete-bank="${b.id}">刪除</button></div></div><div class="credit-bank-numbers"><span>總額度 <b>${money(b.credit_limit)}</b></span><span>未繳帳單占用 <b>${money(used)}</b></span><span>剩餘 <b>${money(Number(b.credit_limit)-used)}</b></span><b>${r.toFixed(1)}%</b></div><div class="credit-progress"><i style="width:${Math.min(100,r)}%"></i></div></article>`}).join(""):'<p class="muted">尚未新增銀行額度。</p>';
+    const bankList=$c("credit-bank-list"); if(bankList)bankList.innerHTML=data.banks.length?data.banks.map(b=>{const used=bankUsedAmount(b),r=Number(b.credit_limit)?used/Number(b.credit_limit)*100:0;return `<article class="credit-bank-row"><div class="credit-bank-top"><div><h4>${esc(b.bank_name)}</h4><small>共用額度 · ${bankCards(b.id).length} 張卡</small></div><div class="credit-actions"><button data-credit-edit-bank="${b.id}">編輯</button><button class="btn-danger" data-credit-delete-bank="${b.id}">刪除</button></div></div><div class="credit-bank-numbers"><span>總額度 <b>${money(b.credit_limit)}</b></span><span>未繳帳單占用 <b>${money(used)}</b></span><span>剩餘 <b>${money(Number(b.credit_limit)-used)}</b></span><b>${r.toFixed(1)}%</b></div><div class="credit-progress"><i style="width:${Math.min(100,r)}%"></i></div></article>`}).join(""):'<div class="empty-state"><p class="muted">尚未新增銀行額度。先新增銀行總額度，再加入信用卡與帳單。</p></div>';
     const fillSelect=(id,rows,label)=>{const el=$c(id);if(!el)return;const old=el.value;el.innerHTML='<option value="">請選擇</option>'+rows.map(x=>`<option value="${x.id}">${esc(label(x))}</option>`).join("");if(rows.some(x=>x.id===old))el.value=old;};
     fillSelect("credit-card-bank",data.banks,b=>b.bank_name);fillSelect("credit-installment-card",data.cards,c=>`${bankById(c.bank_id)?.bank_name||""} · ${c.card_name} · ${c.last4}`);fillSelect("credit-bill-card",data.cards,c=>`${bankById(c.bank_id)?.bank_name||""} · ${c.card_name} · ${c.last4}`);
-    const cardList=$c("credit-card-list");if(cardList)cardList.innerHTML=data.cards.length?data.cards.map(c=>`<article class="credit-card-row"><div><h4>${esc(bankById(c.bank_id)?.bank_name||"未指定銀行")} · ${esc(c.card_name)}</h4><p>末四碼 •••• ${esc(c.last4)}　結帳日 ${c.closing_day} 日　繳款日 ${c.due_day} 日</p>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 資料不完整：${esc(cardIncompleteReasons(c).join("、"))}。帳單仍會計入未繳帳單占用率，但不會推算下一次繳款日或觸發繳款提醒，請補齊後再確認。</span>`:`<small>下一次繳款日：約 ${nextDue(Number(c.due_day))}</small>`}${c.note?`<small>${esc(c.note)}</small>`:""}</div><div class="credit-actions"><button data-credit-edit-card="${c.id}">編輯</button><button class="btn-danger" data-credit-delete-card="${c.id}">刪除</button></div></article>`).join(""):'<p class="muted">尚未新增信用卡。</p>';
-    const instList=$c("credit-installment-list");if(instList)instList.innerHTML=data.installments.length?data.installments.map(x=>{const c=cardById(x.card_id);return `<article class="credit-installment-row"><div class="credit-installment-head"><div><h4>${esc(x.item_name)}</h4><small>${esc(c?.card_name||"卡片已刪除")} · ${fmtMonth(x.start_month)}</small></div><span class="credit-status ${remainCount(x)?"is-active":"is-done"}">${remainCount(x)?"分期中":"已完成"}</span></div><div class="credit-installment-data"><span>總額 <b>${money(x.total_amount)}</b></span><span>每期約 <b>${money(installmentPer(x))}</b></span><span>進度 <b>${x.paid_count}/${x.installment_count} 期</b></span><span>剩餘 <b>${money(remainAmount(x))}</b></span><span>預計到期 <b>${fmtMonth(endMonth(x))}</b></span></div><div class="credit-progress"><i style="width:${Math.min(100,Number(x.paid_count)/Number(x.installment_count)*100)}%"></i></div><div class="credit-actions"><button data-credit-edit-installment="${x.id}">編輯</button><button class="btn-danger" data-credit-delete-installment="${x.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未新增分期紀錄。</p>';
-    const billList=$c("credit-bill-list");if(billList){const rows=sortBillsByDue(data.bills,billRemaining);billList.innerHTML=rows.length?rows.map(b=>{const c=cardById(b.card_id),left=billRemaining(b),days=billDueDays(b.due_date);const dueText=left===0?"已繳清":days===null?"未繳":days<0?`逾期 ${Math.abs(days)} 天`:days===0?"今天到期":`還剩 ${days} 天`;const dueClass=left===0?"is-done":days!==null&&days<0?"is-overdue":days!==null&&days<=3?"is-due-soon":"is-active";return `<article class="credit-bill-row"><div class="credit-bill-head"><div><h4>${fmtMonth(b.bill_month)}｜${esc(bankById(c?.bank_id)?.bank_name||"")} ${esc(c?.card_name||"信用卡")}</h4><small>繳款期限：${fmtDate(b.due_date)}${left>0&&left<Number(b.bill_amount)?" · 部分繳款":""}</small></div><span class="credit-status ${dueClass}">${dueText}</span></div><div class="credit-installment-data"><span>帳單金額 <b>${money(b.bill_amount)}</b></span><span>已繳 <b>${money(b.paid_amount)}</b></span><span>尚欠 <b>${money(left)}</b></span></div>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 對應信用卡資料不完整，此帳單保留並計入未繳帳單占用率，但不觸發繳款提醒。</span>`:""}${b.note?`<small>${esc(b.note)}</small>`:""}<div class="credit-actions"><button data-credit-pay-bill="${b.id}">登記繳款</button><button data-credit-edit-bill="${b.id}">編輯</button><button class="btn-danger" data-credit-delete-bill="${b.id}">刪除</button></div></article>`}).join(""):'<p class="muted">尚未建立每月帳單。</p>';}
+    const cardList=$c("credit-card-list");if(cardList)cardList.innerHTML=data.cards.length?data.cards.map(c=>`<article class="credit-card-row"><div><h4>${esc(bankById(c.bank_id)?.bank_name||"未指定銀行")} · ${esc(c.card_name)}</h4><p>末四碼 •••• ${esc(c.last4)}　結帳日 ${c.closing_day} 日　繳款日 ${c.due_day} 日</p>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 資料不完整：${esc(cardIncompleteReasons(c).join("、"))}。帳單仍會計入未繳帳單占用率，但不會推算下一次繳款日或觸發繳款提醒，請補齊後再確認。</span>`:`<small>下一次繳款日：約 ${nextDue(Number(c.due_day))}</small>`}${c.note?`<small>${esc(c.note)}</small>`:""}</div><div class="credit-actions"><button data-credit-edit-card="${c.id}">編輯</button><button class="btn-danger" data-credit-delete-card="${c.id}">刪除</button></div></article>`).join(""):'<div class="empty-state"><p class="muted">尚未新增信用卡。點上方「新增信用卡」，填入末四碼與結帳／繳款日。</p></div>';
+    const instList=$c("credit-installment-list");if(instList)instList.innerHTML=data.installments.length?data.installments.map(x=>{const c=cardById(x.card_id);return `<article class="credit-installment-row"><div class="credit-installment-head"><div><h4>${esc(x.item_name)}</h4><small>${esc(c?.card_name||"卡片已刪除")} · ${fmtMonth(x.start_month)}</small></div><span class="credit-status ${remainCount(x)?"is-active":"is-done"}">${remainCount(x)?"分期中":"已完成"}</span></div><div class="credit-installment-data"><span>總額 <b>${money(x.total_amount)}</b></span><span>每期約 <b>${money(installmentPer(x))}</b></span><span>進度 <b>${x.paid_count}/${x.installment_count} 期</b></span><span>剩餘 <b>${money(remainAmount(x))}</b></span><span>預計到期 <b>${fmtMonth(endMonth(x))}</b></span></div><div class="credit-progress"><i style="width:${Math.min(100,Number(x.paid_count)/Number(x.installment_count)*100)}%"></i></div><div class="credit-actions"><button data-credit-edit-installment="${x.id}">編輯</button><button class="btn-danger" data-credit-delete-installment="${x.id}">刪除</button></div></article>`}).join(""):'<div class="empty-state"><p class="muted">尚未新增分期紀錄。點上方「新增分期」，記錄期數後會自動計算剩餘金額與到期月份。</p><button type="button" class="btn btn-secondary" data-empty-add-installment>＋ 新增分期</button></div>';
+    const billList=$c("credit-bill-list");if(billList){const rows=sortBillsByDue(data.bills,billRemaining);billList.innerHTML=rows.length?rows.map(b=>{const c=cardById(b.card_id),left=billRemaining(b),days=billDueDays(b.due_date);const dueText=left===0?"已繳清":days===null?"未繳":days<0?`逾期 ${Math.abs(days)} 天`:days===0?"今天到期":`還剩 ${days} 天`;const dueClass=left===0?"is-done":days!==null&&days<0?"is-overdue":days!==null&&days<=3?"is-due-soon":"is-active";return `<article class="credit-bill-row"><div class="credit-bill-head"><div><h4>${fmtMonth(b.bill_month)}｜${esc(bankById(c?.bank_id)?.bank_name||"")} ${esc(c?.card_name||"信用卡")}</h4><small>繳款期限：${fmtDate(b.due_date)}${left>0&&left<Number(b.bill_amount)?" · 部分繳款":""}</small></div><span class="credit-status ${dueClass}">${dueText}</span></div><div class="credit-installment-data"><span>帳單金額 <b>${money(b.bill_amount)}</b></span><span>已繳 <b>${money(b.paid_amount)}</b></span><span>尚欠 <b>${money(left)}</b></span></div>${cardIncomplete(c)?`<span class="credit-incomplete-warning">⚠ 對應信用卡資料不完整，此帳單保留並計入未繳帳單占用率，但不觸發繳款提醒。</span>`:""}${b.note?`<small>${esc(b.note)}</small>`:""}<div class="credit-actions"><button data-credit-pay-bill="${b.id}">登記繳款</button><button data-credit-edit-bill="${b.id}">編輯</button><button class="btn-danger" data-credit-delete-bill="${b.id}">刪除</button></div></article>`}).join(""):'<div class="empty-state"><p class="muted">尚未建立每月帳單。點上方「新增每月帳單」，之後會依繳款期限排序並顯示倒數。</p></div>';}
     const hist=$c("credit-history");if(hist){const rows=[...data.snapshots].sort((a,b)=>b.snapshot_month.localeCompare(a.snapshot_month)).slice(0,24);hist.innerHTML=rows.length?`<div class="credit-history-table"><div class="credit-history-head"><span>月份</span><span>銀行</span><span>未繳占用</span><span>占用率</span></div>${rows.map(s=>{const r=Number(s.credit_limit)?Number(s.used_amount)/Number(s.credit_limit)*100:0;return `<div class="credit-history-row"><span>${fmtMonth(s.snapshot_month)}</span><span>${esc(bankById(s.bank_id)?.bank_name||"已刪除銀行")}</span><span>${money(s.used_amount)}</span><span>${r.toFixed(1)}%</span></div>`}).join("")}</div>`:'<p class="muted">尚無額度歷史紀錄。</p>';}
     const rs=reminders();const rem=$c("credit-reminder-list");if(rem){const seen=new Set(data.reminders.map(x=>x.reminder_key));const fresh=rs.filter(x=>!seen.has(x.key));rem.innerHTML=rs.length?rs.map(r=>`<article class="credit-reminder-row ${r.level}"><div><strong>${esc(r.title)}</strong><p>${esc(r.detail)}</p></div><div><span class="credit-status">${r.level==="danger"?"需處理":r.level==="warning"?"提醒":"資訊"}</span><button type="button" data-credit-dismiss-reminder="${esc(r.key)}">已處理</button></div></article>`).join(""):'<p class="muted">目前沒有待處理提醒。</p>';const badge=$c("credit-reminder-count");if(badge)badge.textContent=String(fresh.length);}
   }
@@ -3216,7 +3293,7 @@ function sortBillsByDue(bills, remainingOf) {
     $c("credit-bank-form")?.addEventListener("submit",saveBank);$c("credit-card-form")?.addEventListener("submit",saveCard);$c("credit-installment-form")?.addEventListener("submit",saveInst);$c("credit-bill-form")?.addEventListener("submit",saveBill);
     ["credit-bank-cancel","credit-card-cancel","credit-installment-cancel","credit-bill-cancel"].forEach((id)=>$c(id)?.addEventListener("click",()=>show(id.replace("-cancel","-form"),false)));
     $c("credit-export")?.addEventListener("click",exportData);$c("credit-refresh")?.addEventListener("click",loadAll);
-    document.addEventListener("click",async e=>{const t=e.target.closest("[data-credit-edit-bank],[data-credit-delete-bank],[data-credit-edit-card],[data-credit-delete-card],[data-credit-edit-installment],[data-credit-delete-installment],[data-credit-edit-bill],[data-credit-delete-bill],[data-credit-pay-bill],[data-credit-dismiss-reminder]");if(!t)return;try{
+    document.addEventListener("click",async e=>{if(e.target.closest("[data-empty-add-installment]")){data.cards.length?openInst():alert("請先新增信用卡");return;}const t=e.target.closest("[data-credit-edit-bank],[data-credit-delete-bank],[data-credit-edit-card],[data-credit-delete-card],[data-credit-edit-installment],[data-credit-delete-installment],[data-credit-edit-bill],[data-credit-delete-bill],[data-credit-pay-bill],[data-credit-dismiss-reminder]");if(!t)return;try{
       if(t.dataset.creditDismissReminder){await request(TABLES.reminders,"on_conflict=owner_id,reminder_key",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({owner_id:supabaseSession.user.id,reminder_key:t.dataset.creditDismissReminder})});await loadAll();}
       else if(t.dataset.creditEditBank)openBank(bankById(t.dataset.creditEditBank));else if(t.dataset.creditEditCard)openCard(cardById(t.dataset.creditEditCard));else if(t.dataset.creditEditInstallment)openInst(data.installments.find(x=>x.id===t.dataset.creditEditInstallment));else if(t.dataset.creditEditBill)openBill(data.bills.find(x=>x.id===t.dataset.creditEditBill));else if(t.dataset.creditPayBill)await payBill(t.dataset.creditPayBill);
       else if(t.dataset.creditDeleteBank){const id=t.dataset.creditDeleteBank;if(bankCards(id).length)return alert("此銀行仍有信用卡，請先移轉或刪除信用卡");if(confirm(`確定刪除銀行額度「${bankById(id)?.bank_name||id}」？`))await withSave(()=>deleteRow(TABLES.banks,id));}

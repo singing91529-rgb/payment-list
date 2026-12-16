@@ -11,38 +11,38 @@
     <div class="container header-inner">
       <div class="brand">
         <h1 class="site-title">Payment Hub</h1>
-        <p class="site-subtitle">Choose Your Payment Method</p>
-        <div class="live-clock" aria-label="Current date and time in Taiwan">
+        <p class="site-subtitle">選擇適合你的付款方式</p>
+        <div class="live-clock" aria-label="台灣目前日期與時間">
           <span class="live-clock-dot" aria-hidden="true"></span>
-          <span id="live-date">Loading date…</span>
+          <span id="live-date">載入日期中…</span>
           <span class="live-clock-divider" aria-hidden="true">·</span>
           <time id="live-time">--:--:--</time>
           <span class="live-clock-zone">台灣時間</span>
         </div>
       </div>
       <div class="header-tools">
-        <button id="theme-toggle" class="btn btn-secondary theme-toggle" type="button" aria-label="Switch color theme">☀ 淺色</button>
-        <button id="admin-toggle" class="btn admin-toggle" type="button" hidden>Admin Mode</button>
+        <button id="theme-toggle" class="btn btn-secondary theme-toggle" type="button" aria-label="切換深淺色主題">☀ 淺色</button>
+        <button id="admin-toggle" class="btn admin-toggle" type="button" hidden>管理模式</button>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="overview-strip container" aria-label="Payment overview">
-      <button class="overview-card" type="button" data-scroll-target="banks-section" aria-label="前往銀行帳戶區塊"><span>銀行帳戶</span><strong data-count="bank-count">0</strong><small>Bank accounts</small></button>
-      <button class="overview-card" type="button" data-scroll-target="ewallet-section" aria-label="前往電子支付區塊"><span>電子支付</span><strong data-count="wallet-count">0</strong><small>E-wallets</small></button>
-      <button class="overview-card" type="button" data-scroll-target="favorites-section" aria-label="前往收藏項目區塊"><span>收藏項目</span><strong data-count="favorite-count">0</strong><small>Favorites</small></button>
+    <section class="overview-strip container" aria-label="付款方式總覽">
+      <button class="overview-card" type="button" data-scroll-target="banks-section" aria-label="前往銀行帳戶區塊"><span>銀行帳戶</span><strong data-count="bank-count">0</strong><small>銀行轉帳</small></button>
+      <button class="overview-card" type="button" data-scroll-target="ewallet-section" aria-label="前往電子支付區塊"><span>電子支付</span><strong data-count="wallet-count">0</strong><small>電子錢包</small></button>
+      <button class="overview-card" type="button" data-scroll-target="favorites-section" aria-label="前往收藏項目區塊"><span>收藏項目</span><strong data-count="favorite-count">0</strong><small>置頂項目</small></button>
     </section>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-inner container">
         <div class="hero-copy">
           <p class="hero-eyebrow"><span class="eyebrow-dot"></span> YOUR PAYMENTS, IN ONE PLACE</p>
-          <h2 class="hero-title" id="hero-title">A simpler way to <span>move money.</span></h2>
-          <p class="hero-subtitle">Choose the payment method that works for you. Bank transfers, e-wallets, and digital assets—all in one clear, convenient hub.</p>
-          <div class="hero-highlights" aria-label="Available payment categories">
-            <button type="button" data-scroll-target="banks-section">Bank transfer</button>
-            <button type="button" data-scroll-target="ewallet-section">E-wallet</button>
-            <button type="button" data-scroll-target="usdt-section">Digital assets</button>
+          <h2 class="hero-title" id="hero-title">更簡單的<span>付款方式。</span></h2>
+          <p class="hero-subtitle">選擇適合你的付款方式：銀行轉帳、電子支付與數位資產，全部集中在一個清楚方便的頁面。</p>
+          <div class="hero-highlights" aria-label="可用的付款類別">
+            <button type="button" data-scroll-target="banks-section">銀行轉帳</button>
+            <button type="button" data-scroll-target="ewallet-section">電子支付</button>
+            <button type="button" data-scroll-target="usdt-section">數位資產</button>
           </div>
         </div>
 
@@ -62,7 +62,7 @@
             <span class="visual-card-label">PAYMENT HUB</span>
             <strong>Pay your way.</strong>
             <div class="visual-card-bottom">
-              <span>Bank transfer</span>
+              <span>銀行轉帳</span>
               <span class="visual-card-chip"></span>
             </div>
           </div>
@@ -83,18 +83,18 @@
       </div>
     </section>
 
-    <section class="search-panel container" role="search" aria-label="Search payment methods">
+    <section class="search-panel container" role="search" aria-label="搜尋付款方式">
       <div class="search-control">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/>
           <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
-        <input id="payment-search" type="search" aria-label="Search bank names, bank codes, account numbers, and e-wallets" placeholder="Search bank, code, account, or wallet…" autocomplete="off">
-        <button id="clear-search" class="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+        <input id="payment-search" type="search" aria-label="搜尋銀行名稱、銀行代碼、帳號或電子支付" placeholder="搜尋銀行、代碼、帳號或電子支付…" autocomplete="off">
+        <button id="clear-search" class="search-clear" type="button" aria-label="清除搜尋" hidden>×</button>
       </div>
     </section>
     <p id="search-result-count" class="search-result-count container" role="status" aria-live="polite" hidden></p>
-    <p id="search-empty" class="search-empty container" role="status" hidden>No payment methods found. Try another name, bank code, or account number.</p>
+    <p id="search-empty" class="search-empty container" role="status" hidden>找不到符合的付款方式，請換個名稱、銀行代碼或帳號試試。</p>
 
     <section class="payment-steps container" aria-label="付款步驟">
       <ol>
@@ -332,11 +332,16 @@
           <label>訂閱服務名稱 *<input id="subscription-service" required maxlength="120" placeholder="例如：Netflix、ChatGPT、iCloud"></label>
           <label>方案名稱<input id="subscription-plan" maxlength="120" placeholder="例如：Plus、Premium、家庭方案"></label>
           <label>訂閱分類 *
+            <small id="subscription-category-hint" class="subscription-category-hint" hidden></small>
             <select id="subscription-category" required>
               <option value="ai">AI 工具</option>
               <option value="streaming">影音串流</option>
+              <option value="music">音樂</option>
+              <option value="fitness">健身／運動</option>
               <option value="cloud">雲端儲存</option>
               <option value="software">軟體／工具</option>
+              <option value="education">教育／學習</option>
+              <option value="gaming">遊戲</option>
               <option value="membership">會員／其他服務</option>
               <option value="other">其他</option>
             </select>
@@ -466,12 +471,12 @@
     <section id="market-tool" class="tool-panel container" hidden>
   <div class="tool-heading"><div><p class="admin-kicker">MARKET WATCH</p><h2>市場行情</h2><p class="muted">全球主要市場行情與走勢參考。各市場可能有延遲，請留意個別報價時間。</p></div><button class="btn btn-secondary" type="button" data-close-tool>返回首頁</button></div>
   <div class="market-toolbar"><div class="market-updated"><span id="market-live-dot" class="market-live-dot" aria-hidden="true"></span><span id="market-status" role="status">尚未載入行情</span></div><button id="market-refresh" class="btn btn-secondary" type="button">↻ 更新行情</button></div>
-  <section class="market-section"><div class="market-section-heading"><div><h3>⭐ 自選關注</h3><p>點擊星號加入或移除；清單會保存在此瀏覽器</p></div></div><div id="market-watchlist" class="market-grid"><div class="market-empty">載入自選清單…</div></div></section>
+  <section class="market-section"><div class="market-section-heading"><div><h3><span aria-hidden="true">⭐</span> 自選關注</h3><p>點擊星號加入或移除；清單會保存在此瀏覽器</p></div></div><div id="market-watchlist" class="market-grid"><div class="market-empty">載入自選清單…</div></div></section>
   <section class="market-section"><div class="market-section-heading"><div><h3>黃金</h3><p>國際黃金現貨參考報價（美元／盎司）</p></div></div><div id="market-gold" class="market-grid"><div class="market-empty">等待報價資料…</div></div></section>
   <section class="market-section"><div class="market-section-heading"><div><h3>美國市場</h3><p>NASDAQ 綜合指數、NASDAQ 100、道瓊工業指數、S&amp;P 500</p></div></div><div id="market-us" class="market-grid"><div class="market-empty">等待報價資料…</div></div></section>
   <section class="market-section"><div class="market-section-heading"><div><h3>台灣市場</h3><p>臺灣證券交易所發行量加權股價指數</p></div></div><div id="market-tw" class="market-grid"><div class="market-empty">等待報價資料…</div></div></section>
   <section class="market-chart-panel tool-card"><div class="market-chart-heading"><div><p class="admin-kicker">PRICE HISTORY</p><h3 id="market-chart-title">市場走勢</h3><p id="market-chart-meta" class="muted">請選擇一項標的</p></div><div class="market-range-tabs" role="group" aria-label="走勢期間"><button type="button" class="is-active" data-market-range="day">日</button><button type="button" data-market-range="week">週</button><button type="button" data-market-range="month">月</button></div></div><div id="market-chart" class="market-chart"><div class="market-empty">選擇上方標的查看走勢</div></div><p id="market-chart-note" class="market-chart-note">歷史資料依報價來源提供；無法取得時會明確提示，不會以模擬數值替代。</p></section>
-<section class="market-section lottery-section"><div class="market-section-heading"><div><h3>🎟️ 開獎查詢</h3><p>今彩539、大樂透、威力彩及統一發票最新開獎資訊</p></div><button id="draw-refresh" class="btn btn-secondary" type="button">↻ 更新開獎</button></div><div id="draw-status" class="market-updated" role="status">尚未載入開獎資料</div><div id="lottery-results" class="draw-results"><div class="market-empty">進入市場行情時自動查詢最新一期開獎資料</div></div><div id="invoice-result" class="invoice-result"></div><div class="draw-official-fallback"><h4>官方開獎頁面（資料介接失敗時仍可直接查看）</h4><div class="draw-official-links"><a href="https://www.taiwanlottery.com/" target="_blank" rel="noopener">台灣彩券官方網站／威力彩開獎號碼 ↗</a><a href="https://www.etax.nat.gov.tw/etwmain/en/etw183w" target="_blank" rel="noopener">財政部 eTax 統一發票中獎號碼 ↗</a></div></div><p class="market-disclaimer">若數字卡未成功載入，可直接查看下方官方公告；部分網站可能限制內嵌，請使用上方官方連結開啟。</p></section>
+<section class="market-section lottery-section"><div class="market-section-heading"><div><h3><span aria-hidden="true">🎟️</span> 開獎查詢</h3><p>今彩539、大樂透、威力彩及統一發票最新開獎資訊</p></div><button id="draw-refresh" class="btn btn-secondary" type="button">↻ 更新開獎</button></div><div id="draw-status" class="market-updated" role="status">尚未載入開獎資料</div><div id="lottery-results" class="draw-results"><div class="market-empty">進入市場行情時自動查詢最新一期開獎資料</div></div><div id="invoice-result" class="invoice-result"></div><div class="draw-official-fallback"><h4>官方開獎頁面（資料介接失敗時仍可直接查看）</h4><div class="draw-official-links"><a href="https://www.taiwanlottery.com/" target="_blank" rel="noopener">台灣彩券官方網站／威力彩開獎號碼 ↗</a><a href="https://www.etax.nat.gov.tw/etwmain/en/etw183w" target="_blank" rel="noopener">財政部 eTax 統一發票中獎號碼 ↗</a></div></div><p class="market-disclaimer">若數字卡未成功載入，可直接查看下方官方公告；部分網站可能限制內嵌，請使用上方官方連結開啟。</p></section>
 
   <p class="market-disclaimer">資料說明：資料來源為 Yahoo Finance Chart 資料服務，經公開 CORS 代理取得；此為非官方介接，可能因供應商、交易所休市或網路狀況而延遲或暫時無法取得。不同市場的延遲時間可能不同。資訊僅供參考，不構成投資建議。</p>
 </section>
@@ -479,39 +484,42 @@
 
     <section class="sections container">
       <div id="favorites-section" class="section-block favorites-section" hidden>
-        <h3 class="section-title">★ Favorites</h3>
+        <h3 class="section-title"><span aria-hidden="true">★</span> 收藏置頂</h3>
+        <p class="favorites-note muted">收藏的付款方式會置頂顯示在各自區塊最前面；點下方名稱可快速前往。</p>
         <div id="favorites-grid" class="grid cards-grid"></div>
       </div>
 
-      <!-- Bank Transfer -->
+      <!-- 銀行轉帳 -->
       <div class="section-block" id="banks-section">
-        <h3 class="section-title">🏦 Bank Transfer</h3>
+        <h3 class="section-title"><span aria-hidden="true">🏦</span> 銀行轉帳</h3>
         <div id="banks-grid" class="grid cards-grid"></div>
       </div>
 
-      <!-- E-Wallet -->
+      <!-- 電子支付 -->
       <div class="section-block" id="ewallet-section">
-        <h3 class="section-title">📱 E-Wallet</h3>
+        <h3 class="section-title"><span aria-hidden="true">📱</span> 電子支付</h3>
         <div id="ewallet-grid" class="grid cards-grid"></div>
       </div>
 
       <!-- USDT -->
       <div class="section-block" id="usdt-section">
-        <h3 class="section-title">💰 USDT (TRC20)</h3>
+        <h3 class="section-title"><span aria-hidden="true">💰</span> USDT (TRC20)</h3>
         <div class="usdt-card card glass payment-card" data-payment-id="usdt:trc20" data-search="USDT TRC20 Wallet Address TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2">
-          <div class="card-media">
-            <img src="images/ustd.jpg" alt="USDT (TRC20)" class="card-img qr-img payment-qr" data-provider="USDT (TRC20)" data-full="images/ustd.jpg">
+          <div class="card-media center">
+            <button class="qr-button" type="button" data-qr-full="images/ustd.jpg" data-qr-provider="USDT (TRC20)" aria-label="放大查看 USDT (TRC20) QR">
+              <img src="images/ustd.jpg" alt="" class="card-img qr-img payment-qr" data-provider="USDT (TRC20)" data-full="images/ustd.jpg">
+            </button>
           </div>
           <div class="card-body">
             <div class="card-heading">
               <h4 class="card-name">USDT (TRC20)</h4>
-              <button class="favorite-toggle" type="button" data-action="favorite" data-payment-id="usdt:trc20" aria-label="Add USDT (TRC20) to favorites" aria-pressed="false">★</button>
+              <button class="favorite-toggle" type="button" data-action="favorite" data-payment-id="usdt:trc20" aria-label="將 USDT (TRC20) 加入收藏" aria-pressed="false">★</button>
             </div>
-            <p class="muted">Wallet Address</p>
+            <p class="muted">錢包地址</p>
             <p class="usdt-network-warning" role="alert">⚠ 僅支援 TRC20（Tron）網路：轉帳前請確認錢包選擇的網路與此地址一致，選錯網路資產可能無法找回。</p>
             <pre id="usdt-address" class="address">TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2</pre>
             <div class="card-actions">
-              <button class="btn ripple" id="copy-usdt" data-action="copy-usdt">Copy Wallet Address</button>
+              <button class="btn ripple" id="copy-usdt" data-action="copy-usdt">複製錢包地址</button>
             </div>
           </div>
         </div>
@@ -578,33 +586,33 @@
       <div class="admin-heading">
         <div>
           <p class="admin-kicker">SHARED ADMIN WORKSPACE</p>
-          <h2 id="admin-title">Payment management</h2>
-          <p class="admin-note">Changes are saved to the shared Payment Hub database and are visible to all visitors.</p>
+          <h2 id="admin-title">付款方式管理</h2>
+          <p class="admin-note">變更會儲存到共用的 Payment Hub 資料庫，所有訪客都會看到更新。</p>
         </div>
-        <button id="admin-exit" class="btn btn-secondary" type="button">Exit Admin</button>
+        <button id="admin-exit" class="btn btn-secondary" type="button">退出管理模式</button>
       </div>
       <div class="admin-toolbar">
-        <button id="add-bank" class="btn" type="button">＋ Add bank</button>
-        <button id="add-wallet" class="btn" type="button">＋ Add e-wallet</button>
-        <button id="export-data" class="btn btn-secondary" type="button">Export backup</button>
-        <button id="import-data" class="btn btn-secondary" type="button">Import backup</button>
+        <button id="add-bank" class="btn" type="button">＋ 新增銀行</button>
+        <button id="add-wallet" class="btn" type="button">＋ 新增電子支付</button>
+        <button id="export-data" class="btn btn-secondary" type="button">匯出備份</button>
+        <button id="import-data" class="btn btn-secondary" type="button">匯入備份</button>
         <button id="toggle-sensitive-mask" class="btn btn-secondary" type="button" aria-pressed="false">顯示完整帳號</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
       <form id="payment-editor" class="payment-editor" hidden>
-        <h3 id="editor-title">Add payment method</h3>
+        <h3 id="editor-title">新增付款方式</h3>
         <input id="editor-type" type="hidden">
         <input id="editor-original-id" type="hidden">
         <div class="editor-fields">
-          <label>Display name<input id="editor-name" required maxlength="60" autocomplete="off"></label>
-          <label id="bank-code-wrap">Bank code<input id="editor-code" maxlength="12" inputmode="numeric" autocomplete="off"></label>
-          <label id="bank-account-wrap">Account number<input id="editor-account" maxlength="50" autocomplete="off"></label>
-          <label class="upload-label">QR image (JPG / PNG)<input id="editor-image" type="file" accept="image/jpeg,image/png"></label>
+          <label>顯示名稱<input id="editor-name" required maxlength="60" autocomplete="off"></label>
+          <label id="bank-code-wrap">銀行代碼<input id="editor-code" maxlength="12" inputmode="numeric" autocomplete="off"></label>
+          <label id="bank-account-wrap">帳號<input id="editor-account" maxlength="50" autocomplete="off"></label>
+          <label class="upload-label">QR 圖片（JPG / PNG）<input id="editor-image" type="file" accept="image/jpeg,image/png"></label>
         </div>
-        <p id="editor-image-status" class="admin-note">No new image selected. Existing QR image will be retained when editing.</p>
+        <p id="editor-image-status" class="admin-note">尚未選擇新圖片；編輯時會保留現有 QR 圖片。</p>
         <div class="editor-actions">
-          <button class="btn" type="submit">Save payment method</button>
-          <button id="editor-cancel" class="btn btn-secondary" type="button">Cancel</button>
+          <button class="btn" type="submit">儲存付款方式</button>
+          <button id="editor-cancel" class="btn btn-secondary" type="button">取消</button>
         </div>
       </form>
       <section class="admin-history">
@@ -612,10 +620,10 @@
         <div id="admin-history-list" class="history-list"></div>
       </section>
       <div id="admin-payment-lists" class="admin-lists">
-        <div><h3>Banks</h3><div id="admin-banks-list" class="admin-list"></div></div>
-        <div><h3>E-wallets</h3><div id="admin-wallets-list" class="admin-list"></div></div>
+        <div><h3>銀行</h3><div id="admin-banks-list" class="admin-list"></div></div>
+        <div><h3>電子支付</h3><div id="admin-wallets-list" class="admin-list"></div></div>
       </div>
-      <p class="admin-security">Security: Supabase authentication and database policies control administrator access. Visitors can only view published payment methods.</p>
+      <p class="admin-security">安全性：管理員權限由 Supabase 登入驗證與資料庫政策控管；訪客只能查看已發布的付款方式。</p>
     </div>
   </section>
 
@@ -645,8 +653,8 @@
   <div id="qr-modal" class="modal" aria-hidden="true">
     <div class="modal-overlay" id="modal-overlay"></div>
     <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-caption">
-      <button id="modal-close" class="modal-close" aria-label="Close">✕</button>
-      <img id="modal-img" src="" alt="QR full view">
+      <button id="modal-close" class="modal-close" aria-label="關閉">✕</button>
+      <img id="modal-img" src="" alt="QR 放大圖">
       <p id="modal-caption" class="modal-caption"></p>
     </div>
   </div>

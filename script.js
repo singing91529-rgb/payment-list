@@ -606,6 +606,37 @@ function bindSharePanel() {
     if (!amount) { showToast("請先輸入金額", 3000); return; }
     await copyText(shareMessageFor(bank, amount, note), "已複製整段訊息");
   });
+  const applySplit = () => {
+    const total = Math.floor(Number(document.getElementById("share-total")?.value) || 0);
+    const people = Math.floor(Number(document.getElementById("share-people")?.value) || 0);
+    const hint = document.getElementById("share-split-hint");
+    const amountInput = document.getElementById("share-amount");
+    if (total > 0 && people >= 2) {
+      const each = Math.ceil(total / people);
+      const collected = each * (people - 1);
+      const ownShare = total - collected;
+      if (amountInput) amountInput.value = String(each);
+      if (hint) {
+        hint.hidden = false;
+        hint.textContent = ownShare === each
+          ? `每人 ${formatTwd(each)}，共 ${people} 人。`
+          : `朋友每人 ${formatTwd(each)}，你自己出 ${formatTwd(ownShare)}（餘數由你吸收），共 ${people} 人。`;
+      }
+    } else if (hint) {
+      hint.hidden = true;
+    }
+    updateSharePreview();
+  };
+  ["share-total", "share-people"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", applySplit);
+  });
+  document.getElementById("share-line")?.addEventListener("click", () => {
+    const { bank, amount, note } = shareFormValues();
+    if (!bank) return;
+    if (!amount) { showToast("請先輸入金額", 3000); return; }
+    const text = shareMessageFor(bank, amount, note);
+    window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  });
   document.getElementById("pay-request-copy-account")?.addEventListener("click", async () => {
     const bank = payRequestBank();
     if (bank) await copyText(bank.account, "已複製帳號");

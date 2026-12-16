@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Payment Hub</title>
-  <link rel="stylesheet" href="style.css?v=202612161409" />
+  <link rel="stylesheet" href="style.css?v=202612161430" />
 </head>
 <body>
   <header class="site-header">
@@ -546,11 +546,15 @@
           <label>銀行<select id="share-bank"></select></label>
           <label>金額（NT$）<input id="share-amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" placeholder="例如：500"></label>
           <label>備註（選填）<input id="share-note" type="text" maxlength="40" placeholder="例如：聚餐分攤"></label>
+          <label>分攤總額（選填）<input id="share-total" type="number" min="1" max="99999999" step="1" inputmode="numeric" placeholder="例如：1500"></label>
+          <label>分攤人數<input id="share-people" type="number" min="2" max="100" step="1" inputmode="numeric" placeholder="例如：3"></label>
         </div>
+        <p id="share-split-hint" class="muted" role="status" hidden></p>
         <input id="share-link" type="text" readonly aria-label="收款連結預覽">
         <div class="share-actions">
           <button class="btn ripple" type="button" id="share-copy-link">複製連結</button>
           <button class="btn btn-secondary ripple" type="button" id="share-copy-message">複製整段訊息</button>
+          <button class="btn ripple" type="button" id="share-line">分享到 LINE</button>
         </div>
       </div>
     </section>
@@ -688,8 +692,8 @@
     </div>
   </div>
 
-  <script src="qrcode.js?v=202612161409"></script>
-  <script src="script.js?v=202612161409"></script>
+  <script src="qrcode.js?v=202612161430"></script>
+  <script src="script.js?v=202612161430"></script>
 </body>
 </html>
 

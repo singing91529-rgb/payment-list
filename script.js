@@ -73,6 +73,7 @@ const EWALLETS = [
   { name: "全盈Pay", image: "images/全盈.jpg" }
 ];
 
+const DEFAULT_HOLDER_DISPLAY = "李＊穎";
 let USDT_ADDRESS = "TU63a6c6DDdQsdc2YaNyhEhJJFhcdyz2T2";
 const BANK_LOGOS = {
   "013": "images/bank-logos/cathay-logo.png",
@@ -296,8 +297,11 @@ function maskHolderName(value) {
   const chars = [...String(value || "").trim()];
   if (!chars.length) return "";
   if (chars.length === 1) return chars[0];
-  if (chars.length === 2) return `${chars[0]}○`;
-  return `${chars[0]}${"○".repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+  if (chars.length === 2) return `${chars[0]}＊`;
+  return `${chars[0]}${"＊".repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+}
+function holderDisplay(item) {
+  return item && item.holderName ? maskHolderName(item.holderName) : DEFAULT_HOLDER_DISPLAY;
 }
 let personalData = loadPersonalData();
 
@@ -523,7 +527,6 @@ function makeBankCard(bank) {
     createEl("span", { class: "code" }, `銀行代碼 ${bank.code}`),
     createEl("span", { class: "muted" }, "帳號")
   );
-  if (bank.holderName) meta.appendChild(createEl("span", { class: "holder-name" }, `戶名 ${maskHolderName(bank.holderName)}`));
   const acc = createEl("pre", { class: "address" }, bank.account);
 
   const actions = createEl("div", { class: "card-actions" });
@@ -543,9 +546,15 @@ function makeBankCard(bank) {
     dataset: { action: "copy-bank-details", code: bank.code, account: bank.account }
   }, "複製全部"));
 
+  const holderRow = createEl("div", { class: "holder-row" },
+    createEl("span", { class: "holder-label" }, "戶名"),
+    createEl("span", { class: "holder-name" }, holderDisplay(bank)),
+    createEl("span", { class: "muted holder-hint" }, "轉帳前請核對戶名")
+  );
   body.appendChild(heading);
   body.appendChild(meta);
   body.appendChild(acc);
+  body.appendChild(holderRow);
   body.appendChild(actions);
 
   card.appendChild(media);
@@ -569,7 +578,7 @@ function makeEwalletCard(ew) {
     createEl("h4", { class: "card-name" }, ew.name),
     makeFavoriteButton(paymentId, ew.name)
   );
-  const desc = createEl("p", { class: "muted" }, ew.holderName ? `戶名 ${maskHolderName(ew.holderName)} · 點 QR 放大查看` : "點 QR 放大查看");
+  const desc = createEl("p", { class: "muted" }, `戶名 ${holderDisplay(ew)} · 點 QR 放大查看`);
 
   const actions = createEl("div", { class: "card-actions" });
   actions.appendChild(createEl("button", {

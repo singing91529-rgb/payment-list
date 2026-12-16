@@ -1742,6 +1742,10 @@ button.overview-card{font:inherit;text-align:left;cursor:pointer;color:inherit;w
 @media(max-width:640px){.payment-steps ol{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px}.payment-steps li{font-size:12px}}
 .search-result-count{margin-top:2px;margin-bottom:0;padding-top:0;padding-bottom:0;color:var(--muted);font-size:13px;text-align:center}
 .holder-name{font-weight:700;color:var(--text)}
+.holder-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border,rgba(148,163,184,.35))}
+.holder-label{font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.holder-row .holder-name{font-size:15px}
+.holder-hint{font-size:12px}
 /* small-text contrast */
 .coming-soon small{color:#a7b3c9;font-size:10px}
 :root[data-theme="light"] .coming-soon{color:#43536e}

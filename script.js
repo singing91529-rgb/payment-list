@@ -487,6 +487,32 @@ function makeQrButton(image, provider) {
   return button;
 }
 
+
+/* TWQR (台灣Pay) payload, same format as the bank-issued QR images:
+   TWQRP://個人轉帳/158/02/V1?D5=<bank code>&D6=<account padded to 16>&D10=901,
+   URL-encoded as a whole. Generated locally so the QR always matches the account. */
+function twqrPayload(bank) {
+  const code = String(bank.code || "").trim();
+  const account = String(bank.account || "").replace(/\D/g, "");
+  if (!/^\d{3}$/.test(code) || account.length < 6 || account.length > 16) return "";
+  return encodeURIComponent(`TWQRP://個人轉帳/158/02/V1?D5=${code}&D6=${account.padStart(16, "0")}&D10=901`);
+}
+const generatedQrCache = new Map();
+function generatedQrDataUrl(bank) {
+  const payload = twqrPayload(bank);
+  if (!payload || typeof qrcode !== "function") return "";
+  if (generatedQrCache.has(payload)) return generatedQrCache.get(payload);
+  let url = "";
+  try {
+    const qr = qrcode(0, "M");
+    qr.addData(payload);
+    qr.make();
+    url = qr.createDataURL(8, 16);
+  } catch (e) { url = ""; }
+  generatedQrCache.set(payload, url);
+  return url;
+}
+
 function makeBankCard(bank) {
   const paymentId = `bank:${bank.code}`;
   const card = createEl("div", {
@@ -496,8 +522,11 @@ function makeBankCard(bank) {
 
   // media area (QR or placeholder)
   const media = createEl("div", { class: "card-media center" });
+  const generatedQr = (!bank.hasQr || !bank.image) ? generatedQrDataUrl(bank) : "";
   if (bank.hasQr && bank.image) {
     media.appendChild(makeQrButton(bank.image, bank.name));
+  } else if (generatedQr) {
+    media.appendChild(makeQrButton(generatedQr, bank.name));
   } else {
     const coming = createEl("div", { class: "coming-soon" },
       createEl("span", { class: "coming-soon-icon", "aria-hidden": "true" }, "⌁"),

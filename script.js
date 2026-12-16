@@ -522,11 +522,13 @@ function makeBankCard(bank) {
 
   // media area (QR or placeholder)
   const media = createEl("div", { class: "card-media center" });
-  const generatedQr = (!bank.hasQr || !bank.image) ? generatedQrDataUrl(bank) : "";
-  if (bank.hasQr && bank.image) {
-    media.appendChild(makeQrButton(bank.image, bank.name));
-  } else if (generatedQr) {
+  // Prefer the locally generated TWQR so the QR always matches the account;
+  // fall back to an uploaded QR image only when generation is not possible.
+  const generatedQr = generatedQrDataUrl(bank);
+  if (generatedQr) {
     media.appendChild(makeQrButton(generatedQr, bank.name));
+  } else if (bank.hasQr && bank.image) {
+    media.appendChild(makeQrButton(bank.image, bank.name));
   } else {
     const coming = createEl("div", { class: "coming-soon" },
       createEl("span", { class: "coming-soon-icon", "aria-hidden": "true" }, "⌁"),

@@ -1857,3 +1857,9 @@ button.overview-card{font:inherit;text-align:left;cursor:pointer;color:inherit;w
 @media(max-width:640px){.share-form{grid-template-columns:1fr}}
 
 .pay-request,.share-panel{scroll-margin-top:96px}
+
+/* fix: page background must cover full viewport in both themes */
+html{background:var(--bg-02,#0b1020)}
+body{min-height:100vh;background-color:var(--bg-02,#0b1020)}
+.admin-footer-link{font-size:13px;opacity:.9;padding:8px 14px;border:1px solid var(--border,rgba(148,163,184,.4));border-radius:999px;min-height:36px}
+.footer-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}

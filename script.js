@@ -1890,6 +1890,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   supabaseSession = getSession();
   BANKS.splice(0, BANKS.length, ...personalData.banks);
   EWALLETS.splice(0, EWALLETS.length, ...personalData.ewallets);
+  if (searchInput && searchInput.value.includes("@")) searchInput.value = "";
   bindSharePanel();
   renderAll();
   setupObservers();

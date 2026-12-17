@@ -1686,6 +1686,8 @@ function openTool(name) {
   document.getElementById("search-empty").hidden=true;
   const searchCount=document.getElementById("search-result-count"); if(searchCount)searchCount.hidden=true;
   const steps=document.querySelector(".payment-steps"); if(steps)steps.hidden=true;
+  const share=document.getElementById("share-panel"); if(share)share.hidden=true;
+  const payReq=document.getElementById("pay-request"); if(payReq)payReq.hidden=true;
   window.scrollTo({top:0,behavior:"auto"});
 }
 function closeTools() {
@@ -1698,6 +1700,8 @@ function closeTools() {
   document.querySelector(".sections").hidden=false;
   document.querySelector(".search-panel").hidden=false;
   const steps=document.querySelector(".payment-steps"); if(steps)steps.hidden=false;
+  const share=document.getElementById("share-panel"); if(share)share.hidden=false;
+  if (typeof renderSharePanel === "function") renderSharePanel();
   if (typeof applySearch === "function") applySearch();
   setActiveAppNav("home");
   window.scrollTo({top:0,behavior:"auto"});
